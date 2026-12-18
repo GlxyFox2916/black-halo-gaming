@@ -59,3 +59,8 @@ Future work should prioritize user-visible, supported features: game-specific la
 The Home dashboard includes an explicitly user-started session timer. The start timestamp and most recently completed duration are stored locally with app preferences, so an active session can be reconstructed after the app is closed and reopened. Session timing is elapsed wall-clock time; it does not claim to detect which game is foregrounded or to measure game performance.
 
 The device screen reports Android-visible available processor count, battery temperature when exposed by the battery broadcast, Android thermal status on supported versions, total memory, and currently available system memory. These readings are labelled as device/app-visible information, not per-game CPU/GPU telemetry.
+
+
+## Navigation and layout refinement (v0.6)
+
+The five primary destinations use compact symbolic navigation marks with persistent text labels. Home, Device, Profiles, and Tools content are vertically scrollable so smaller phone screens can reach every control and diagnostic row. The Games library retains its own lazy list and search layout to avoid nesting a second scrolling container around the app list. The interface remains monochrome and uses standard Material 3 navigation components.
