@@ -96,3 +96,8 @@ Release validation is performed on the target OPPO A78 4G after the CI build suc
 ## Dashboard preferences (v1.1.0)
 
 Dashboard display preferences are stored in the existing private SharedPreferences file. Users can hide the Home device snapshot and reduce Home section spacing. The Home library snapshot counts discovered launchable apps; it does not claim that every entry is a game. No additional Android permissions or background services are introduced.
+
+
+## Per-app profile preferences (v1.2.0)
+
+Each launchable package can store one of the existing `GamingProfile` values in private SharedPreferences. The library exposes a compact cycle control per row. The selected value is a user preference label only; no system setting is changed and no performance effect is implied. Unknown or malformed stored values are ignored safely, and missing values default to Balanced.
