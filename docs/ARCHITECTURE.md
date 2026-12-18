@@ -35,3 +35,20 @@ Black Halo Gaming is an independent companion application, not a replacement for
 
 ## Build strategy
 Use a Gradle Kotlin DSL Android project and GitHub Actions for cloud builds. The Android project root must contain the Gradle settings file and wrapper. Keep machine-specific Android SDK configuration out of version control.
+
+
+## Gaming toolkit (v0.4)
+
+The toolkit adds shortcuts to Android's battery, display, Do Not Disturb, and app-details settings. These shortcuts always hand control to the user and do not silently change system settings.
+
+The device screen reports:
+- Android-visible processor count (available to the app process; not CPU frequency or utilization).
+- Android thermal status when the public PowerManager API is supported.
+- Battery temperature when the battery broadcast exposes it.
+- Existing battery and memory information.
+
+### Performance-control boundary
+
+A regular third-party app runs inside Android's application sandbox. It cannot inspect another game's private process metrics, force CPU/GPU frequencies, change voltage, override thermal protection, or modify OPPO Trinity Engine internals. The app must not request root, exploit hidden interfaces, or claim that a UI preset is a hardware boost.
+
+Future work should prioritize user-visible, supported features: game-specific launch profiles, session tools, app shortcuts, clear device diagnostics, and optional integration with documented OEM APIs if OPPO publishes them.

@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Page(val title: String) {
-    HOME("Home"), GAMES("Games"), DEVICE("Device"), PROFILES("Profiles")
+    HOME("Home"), GAMES("Games"), DEVICE("Device"), PROFILES("Profiles"), TOOLS("Tools")
 }
 
 private data class Game(val name: String, val pkg: String)
@@ -224,6 +224,7 @@ private fun App(context: ComponentActivity) {
                     )
                     Page.DEVICE -> Device(context)
                     Page.PROFILES -> Profiles(selectedProfile) { selectedProfile = it }
+                    Page.TOOLS -> Tools(context)
                 }
             }
         }
@@ -549,4 +550,63 @@ private fun memory(context: Context): String {
     val info = ActivityManager.MemoryInfo()
     manager.getMemoryInfo(info)
     return String.format("%.1f GB", info.totalMem / (1024.0 * 1024.0 * 1024.0))
+}
+
+
+@Composable
+private fun Tools(context: Context) {
+    val activity = context as? ComponentActivity
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("GAMING TOOLKIT", color = white, fontWeight = FontWeight.Bold)
+        Text(
+            "Shortcuts open Android settings. Review each setting before changing it.",
+            color = muted,
+            fontSize = 12.sp
+        )
+        Block {
+            Text("SYSTEM SHORTCUTS", color = white, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            ToolShortcut("Battery & power settings", Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS))
+            ToolShortcut("Display settings", Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS))
+            ToolShortcut("Sound settings", Intent(android.provider.Settings.ACTION_SOUND_SETTINGS))
+            ToolShortcut(
+                "Black Halo Gaming app settings",
+                Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:${context.packageName}")
+                )
+            )
+        }
+        Block {
+            Text("SESSION CHECKLIST", color = white, fontWeight = FontWeight.Bold)
+            Text("• Close downloads or streams you do not need.", color = silver)
+            Text("• Keep the phone cool and avoid covering its vents or back.", color = silver)
+            Text("• Check battery and storage before a long session.", color = silver)
+            Text("• Use the phone's built-in Game Space / Game Assistant where available.", color = silver)
+        }
+        Block {
+            Text("HARDWARE ACCESS", color = white, fontWeight = FontWeight.Bold)
+            Text(
+                "Android does not grant ordinary apps permission to control CPU/GPU clocks, voltage, another game's private resource usage, or OPPO Trinity Engine internals. This toolkit uses public Android settings only; it does not claim to overclock or force performance modes.",
+                color = muted,
+                fontSize = 12.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToolShortcut(label: String, intent: Intent) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    TextButton(
+        onClick = {
+            runCatching { context.startActivity(intent) }
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(label, color = silver)
+    }
 }
