@@ -34,11 +34,33 @@ Black Halo Gaming is an Android gaming companion designed around a dark, cinemat
 - Never commit signing keys, passwords, API tokens, or machine-specific SDK configuration.
 
 ## Development status
-**Current development milestone:** v0.9.0 — stability, library recovery, and launch error handling.  
-**Previous milestone:** v0.8.0 — session insights and app-level library tools.  
+**Current release:** v1.0.0 — first stable release.  
+**Stability milestone:** v0.9.0 — library recovery and launch error handling.  
 **Core baseline:** v0.5.0 — session timer and Android-reported device diagnostics.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Device profile](docs/DEVICE_PROFILE.md).
 
 ## License
 MIT. Third-party dependencies and assets retain their own licenses; see their respective notices before redistribution.
+
+
+## v1.0.0 stable release
+
+The first stable release consolidates the core companion features:
+- Home dashboard with a manually controlled session timer and local session summaries.
+- Launchable-app library with search, filters, favourites, recent-launch ordering, and Android App info shortcuts.
+- Device information sourced from public Android APIs.
+- Informational gaming preference profiles and user-invoked Android settings shortcuts.
+- Recoverable library loading errors and guarded app-launch handling.
+
+### Release validation
+
+- [ ] Android CI completes successfully and publishes the debug APK artifact.
+- [ ] Install the APK over the previous version on the OPPO A78 4G.
+- [ ] Confirm Home, Games, Device, Profiles, and Tools open.
+- [ ] Confirm app search, filters, favourites, and recent-launch ordering.
+- [ ] Start and stop a session; confirm its duration is saved.
+- [ ] Confirm diagnostics show values or clearly report unavailable readings.
+- [ ] Confirm settings shortcuts open Android settings and leave decisions to the user.
+
+The GitHub Actions artifact is a debug build for testing, not a Play Store-signed production package.
