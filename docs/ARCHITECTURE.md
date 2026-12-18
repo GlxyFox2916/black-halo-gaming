@@ -83,3 +83,10 @@ The app library continues to provide search, category filters, favourites, and r
 ## Stability and recovery (v0.9)
 
 App-library discovery runs off the main thread. If discovery fails, the library presents a recoverable error state and a user-triggered retry instead of remaining on an indefinite loading indicator. App launch failures are contained; a package is added to recent-launch history only after Android accepts the launch request. These changes improve failure handling without adding permissions or background monitoring.
+
+
+## Stable release baseline (v1.0.0)
+
+Version 1.0.0 establishes the first supported feature baseline: dashboard and local session tracking, app discovery and organisation, public-API device diagnostics, informational profiles, Android settings shortcuts, and recoverable library/launch errors.
+
+Release validation is performed on the target OPPO A78 4G after the CI build succeeds. The CI artifact is a debug APK intended for direct testing. A separately managed release-signing process is required before any production-store distribution.
