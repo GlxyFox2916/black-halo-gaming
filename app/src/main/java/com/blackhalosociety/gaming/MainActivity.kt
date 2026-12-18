@@ -624,6 +624,14 @@ private fun thermalStatus(context: Context): String {
     }
 }
 
+private fun formatDuration(seconds: Long): String {
+    val hours = seconds / 3600L
+    val minutes = (seconds % 3600L) / 60L
+    val remaining = seconds % 60L
+    return if (hours > 0L) String.format("%02d:%02d:%02d", hours, minutes, remaining)
+    else String.format("%02d:%02d", minutes, remaining)
+}
+
 private fun memory(context: Context): String {
     val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
     val info = ActivityManager.MemoryInfo()
