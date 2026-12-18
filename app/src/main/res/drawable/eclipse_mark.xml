@@ -3,23 +3,25 @@
     android:height="120dp"
     android:viewportWidth="120"
     android:viewportHeight="120">
+
+    <!-- Outer silver eclipse ring -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#A9ADB8"
-        android:strokeWidth="2.5"
-        android:pathData="M60,21 A39,39 0,1 1,59.9 21" />
+        android:strokeColor="#AEB2BC"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M60,6 C30,6 6,30 6,60 C6,91 30,114 60,114 C90,114 114,91 114,61" />
+
+    <!-- Shadowed lunar disc, offset toward the upper-right -->
     <path
         android:fillColor="#101012"
-        android:pathData="M69,20 A31,31 0,1 1,68.9 20 Z" />
+        android:pathData="M72,7 C94,7 112,25 112,48 C112,71 94,89 71,89 C48,89 30,71 30,48 C30,25 49,7 72,7 Z" />
+
+    <!-- Inner white crescent sweep -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#F0F1F4"
-        android:strokeWidth="2"
+        android:strokeColor="#F2F3F5"
+        android:strokeWidth="2.4"
         android:strokeLineCap="round"
-        android:pathData="M29,74 A39,39 0,0 0,96 35" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#59606D"
-        android:strokeWidth="0.7"
-        android:pathData="M60,9 A51,51 0,1 1,59.9 9" />
+        android:pathData="M19,78 C34,98 56,105 77,99 C97,93 110,72 110,49 C110,40 108,31 104,23" />
 </vector>
