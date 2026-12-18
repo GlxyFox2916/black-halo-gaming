@@ -3,7 +3,7 @@
 **A Black Halo Society production**  
 *Different Minds. One Vision.*
 
-Black Halo Gaming is an Android gaming companion designed around a dark, cinematic Black Halo Society identity: obsidian black, graphite, metallic silver, and restrained crimson accents.
+Black Halo Gaming is an Android gaming companion designed around a dark, cinematic Black Halo Society identity: obsidian black, graphite, metallic silver, and white, with a restrained monochrome palette.
 
 ## Initial target device
 - OPPO A78 4G (CPH2565)
