@@ -34,8 +34,8 @@ Black Halo Gaming is an Android gaming companion designed around a dark, cinemat
 - Never commit signing keys, passwords, API tokens, or machine-specific SDK configuration.
 
 ## Development status
-**Current release:** v1.0.0 — first stable release.  
-**Stability milestone:** v0.9.0 — library recovery and launch error handling.  
+**Current development milestone:** v1.1.0 — dashboard customisation and app preferences.  
+**Stable baseline:** v1.0.0 — first stable release.  
 **Core baseline:** v0.5.0 — session timer and Android-reported device diagnostics.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Device profile](docs/DEVICE_PROFILE.md).
@@ -64,3 +64,12 @@ The first stable release consolidates the core companion features:
 - [ ] Confirm settings shortcuts open Android settings and leave decisions to the user.
 
 The GitHub Actions artifact is a debug build for testing, not a Play Store-signed production package.
+
+
+## v1.1.0 development
+
+- Adds a Settings destination with persistent dashboard preferences.
+- Allows the user to hide the Home device snapshot.
+- Adds a compact Home dashboard spacing option.
+- Adds a launchable-app library snapshot to Home.
+- Keeps preferences local and avoids new permissions or background services.
