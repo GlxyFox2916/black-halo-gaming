@@ -52,3 +52,10 @@ The device screen reports:
 A regular third-party app runs inside Android's application sandbox. It cannot inspect another game's private process metrics, force CPU/GPU frequencies, change voltage, override thermal protection, or modify OPPO Trinity Engine internals. The app must not request root, exploit hidden interfaces, or claim that a UI preset is a hardware boost.
 
 Future work should prioritize user-visible, supported features: game-specific launch profiles, session tools, app shortcuts, clear device diagnostics, and optional integration with documented OEM APIs if OPPO publishes them.
+
+
+## Gaming session center (v0.5)
+
+The Home dashboard includes an explicitly user-started session timer. The start timestamp and most recently completed duration are stored locally with app preferences, so an active session can be reconstructed after the app is closed and reopened. Session timing is elapsed wall-clock time; it does not claim to detect which game is foregrounded or to measure game performance.
+
+The device screen reports Android-visible available processor count, battery temperature when exposed by the battery broadcast, Android thermal status on supported versions, total memory, and currently available system memory. These readings are labelled as device/app-visible information, not per-game CPU/GPU telemetry.
