@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.BatteryManager
+import android.os.PowerManager
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val background = Color(0xFF101012)
@@ -71,6 +74,9 @@ private const val PREFS_NAME = "black_halo_gaming"
 private const val KEY_PROFILE = "selected_profile"
 private const val KEY_FAVOURITES = "favourite_packages"
 private const val KEY_RECENTS = "recent_packages"
+private const val KEY_SESSION_START = "session_started_at"
+private const val KEY_LAST_SESSION = "last_session_seconds"
+private const val KEY_SESSION_HISTORY = "session_history"
 private const val MAX_RECENTS = 8
 
 @Composable
@@ -102,6 +108,20 @@ private fun App(context: ComponentActivity) {
                 .take(MAX_RECENTS)
         )
     }
+    var sessionStartedAt by remember { mutableLongStateOf(preferences.getLong(KEY_SESSION_START, 0L)) }
+    var lastSessionSeconds by remember { mutableLongStateOf(preferences.getLong(KEY_LAST_SESSION, 0L)) }
+    var sessionHistory by remember {
+        mutableStateOf(preferences.getString(KEY_SESSION_HISTORY, "").orEmpty()
+            .split(",").mapNotNull { it.toLongOrNull() }.take(5))
+    }
+    var sessionNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(sessionStartedAt) {
+        while (sessionStartedAt > 0L) {
+            sessionNow = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
 
     LaunchedEffect(context) {
         installedApps = withContext(Dispatchers.IO) {
@@ -128,6 +148,16 @@ private fun App(context: ComponentActivity) {
     }
     LaunchedEffect(recentPackages) {
         preferences.edit().putString(KEY_RECENTS, recentPackages.joinToString("|")).apply()
+    }
+    LaunchedEffect(sessionStartedAt) {
+        preferences.edit().putLong(KEY_SESSION_START, sessionStartedAt).apply()
+    }
+    LaunchedEffect(lastSessionSeconds) {
+        preferences.edit().putLong(KEY_LAST_SESSION, lastSessionSeconds).apply()
+    }
+
+    LaunchedEffect(sessionHistory) {
+        preferences.edit().putString(KEY_SESSION_HISTORY, sessionHistory.joinToString(",")).apply()
     }
 
     val launchApp: (Game) -> Unit = { game ->
@@ -210,6 +240,16 @@ private fun App(context: ComponentActivity) {
                         context = context,
                         apps = installedApps.orEmpty(),
                         recentPackages = recentPackages,
+                        sessionStartedAt = sessionStartedAt,
+                        sessionNow = sessionNow,
+                        lastSessionSeconds = lastSessionSeconds,
+                        sessionHistory = sessionHistory,
+                        onStartSession = { sessionStartedAt = System.currentTimeMillis() },
+                        onStopSession = {
+                            lastSessionSeconds = ((System.currentTimeMillis() - sessionStartedAt).coerceAtLeast(0L) / 1000L)
+                            sessionHistory = (listOf(lastSessionSeconds) + sessionHistory).take(5)
+                            sessionStartedAt = 0L
+                        },
                         onOpenLibrary = { page = Page.GAMES },
                         onLaunch = launchApp
                     )
@@ -246,6 +286,12 @@ private fun Home(
     context: Context,
     apps: List<Game>,
     recentPackages: List<String>,
+    sessionStartedAt: Long,
+    sessionNow: Long,
+    lastSessionSeconds: Long,
+    sessionHistory: List<Long>,
+    onStartSession: () -> Unit,
+    onStopSession: () -> Unit,
     onOpenLibrary: () -> Unit,
     onLaunch: (Game) -> Unit
 ) {
@@ -278,6 +324,27 @@ private fun Home(
                     Text("TOTAL MEMORY", color = muted, fontSize = 11.sp)
                     Text(memory(context), color = white, fontSize = 18.sp)
                 }
+            }
+        }
+        Block {
+            Text("SESSION CENTER", color = white, fontWeight = FontWeight.Bold)
+            val elapsed = if (sessionStartedAt > 0L) ((sessionNow - sessionStartedAt).coerceAtLeast(0L) / 1000L) else 0L
+            Text(if (sessionStartedAt > 0L) "SESSION ACTIVE" else "READY WHEN YOU ARE", color = silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(if (sessionStartedAt > 0L) formatDuration(elapsed) else "Last session: ${formatDuration(lastSessionSeconds)}", color = white, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text(if (sessionStartedAt > 0L) "Timer continues if you leave this screen or close the app." else "Track your play time locally on this device.", color = muted, fontSize = 11.sp)
+            if (sessionHistory.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text("RECENT SESSIONS", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                sessionHistory.forEachIndexed { index, duration ->
+                    Text("${index + 1}. ${formatDuration(duration)}", color = silver, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = if (sessionStartedAt > 0L) onStopSession else onStartSession,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303034), contentColor = white)
+            ) {
+                Text(if (sessionStartedAt > 0L) "END SESSION" else "START SESSION")
             }
         }
         Block {
@@ -314,7 +381,7 @@ private fun Home(
             }
         }
         Block {
-            Text("BLACK HALO GAMING v0.3", color = white, fontWeight = FontWeight.Bold)
+            Text("BLACK HALO GAMING v0.5", color = white, fontWeight = FontWeight.Bold)
             Text("A Black Halo Society production.", color = silver)
             Text(
                 "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
@@ -465,16 +532,19 @@ private fun Device(context: Context) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("DEVICE PROFILE", color = white, fontWeight = FontWeight.Bold)
         Block {
-            Info("Model", "CPH2565")
-            Info("Processor", "Snapdragon 680")
-            Info("Graphics", "Adreno 610")
-            Info("RAM", "8 GB specified")
-            Info("Android", android.os.Build.VERSION.RELEASE)
+            Info("Model", android.os.Build.MODEL ?: "Unavailable")
+            Info("Processor", "Snapdragon 680 (device profile)")
+            Info("Graphics", "Adreno 610 (device profile)")
+            Info("Android", android.os.Build.VERSION.RELEASE ?: "Unavailable")
+            Info("Available processors", Runtime.getRuntime().availableProcessors().toString())
             Info("Battery", battery(context))
+            Info("Battery temperature", batteryTemperature(context))
+            Info("Thermal status", thermalStatus(context))
             Info("Total memory", memory(context))
+            Info("Available memory", availableMemory(context))
         }
         Text(
-            "FPS, GPU load and thermal readings are not reported because reliable access is not available here.",
+            "Processor count is the number available to this app process, not CPU usage or clock speed. Thermal status is Android's public device status when supported. FPS and GPU load are not exposed to this ordinary app.",
             color = muted,
             fontSize = 11.sp
         )
@@ -543,6 +613,42 @@ private fun battery(context: Context): String {
     val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     return if (level in 0..100) "$level%" else "Unavailable"
+}
+
+private fun availableMemory(context: Context): String {
+    val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    val info = ActivityManager.MemoryInfo()
+    manager.getMemoryInfo(info)
+    return String.format("%.1f GB", info.availMem / (1024.0 * 1024.0 * 1024.0))
+}
+
+private fun batteryTemperature(context: Context): String {
+    val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val tenthsC = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+    return if (tenthsC >= 0) String.format("%.1f °C", tenthsC / 10.0) else "Unavailable"
+}
+
+private fun thermalStatus(context: Context): String {
+    if (android.os.Build.VERSION.SDK_INT < 29) return "Not supported by Android version"
+    val manager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    return when (manager.currentThermalStatus) {
+        PowerManager.THERMAL_STATUS_NONE -> "Normal"
+        PowerManager.THERMAL_STATUS_LIGHT -> "Light"
+        PowerManager.THERMAL_STATUS_MODERATE -> "Moderate"
+        PowerManager.THERMAL_STATUS_SEVERE -> "Severe"
+        PowerManager.THERMAL_STATUS_CRITICAL -> "Critical"
+        PowerManager.THERMAL_STATUS_EMERGENCY -> "Emergency"
+        PowerManager.THERMAL_STATUS_SHUTDOWN -> "Shutdown"
+        else -> "Unknown"
+    }
+}
+
+private fun formatDuration(seconds: Long): String {
+    val hours = seconds / 3600L
+    val minutes = (seconds % 3600L) / 60L
+    val remaining = seconds % 60L
+    return if (hours > 0L) String.format("%02d:%02d:%02d", hours, minutes, remaining)
+    else String.format("%02d:%02d", minutes, remaining)
 }
 
 private fun memory(context: Context): String {
