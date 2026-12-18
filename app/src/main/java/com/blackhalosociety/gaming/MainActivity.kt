@@ -93,6 +93,8 @@ private fun App(context: ComponentActivity) {
     }
     var page by remember { mutableStateOf(Page.HOME) }
     var installedApps by remember { mutableStateOf<List<Game>?>(null) }
+    var appLoadError by remember { mutableStateOf<String?>(null) }
+    var appLoadAttempt by remember { mutableIntStateOf(0) }
     var selectedProfile by remember {
         mutableStateOf(
             runCatching {
@@ -130,21 +132,27 @@ private fun App(context: ComponentActivity) {
         }
     }
 
-    LaunchedEffect(context) {
-        installedApps = withContext(Dispatchers.IO) {
-            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            context.packageManager
-                .queryIntentActivities(launcher, PackageManager.MATCH_ALL)
-                .map {
-                    Game(
-                        it.loadLabel(context.packageManager).toString(),
-                        it.activityInfo.packageName,
-                        (it.activityInfo.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
-                    )
-                }
-                .distinctBy { it.pkg }
-                .filter { it.pkg != context.packageName }
-                .sortedBy { it.name.lowercase() }
+    LaunchedEffect(context, appLoadAttempt) {
+        appLoadError = null
+        try {
+            installedApps = withContext(Dispatchers.IO) {
+                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                context.packageManager
+                    .queryIntentActivities(launcher, PackageManager.MATCH_ALL)
+                    .map {
+                        Game(
+                            it.loadLabel(context.packageManager).toString(),
+                            it.activityInfo.packageName,
+                            (it.activityInfo.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                        )
+                    }
+                    .distinctBy { it.pkg }
+                    .filter { it.pkg != context.packageName }
+                    .sortedBy { it.name.lowercase() }
+            }
+        } catch (_: Exception) {
+            installedApps = emptyList()
+            appLoadError = "The app library could not be loaded. Check Android app visibility and try again."
         }
     }
 
@@ -169,9 +177,14 @@ private fun App(context: ComponentActivity) {
     }
 
     val launchApp: (Game) -> Unit = { game ->
-        recentPackages = (listOf(game.pkg) + recentPackages.filterNot { it == game.pkg })
-            .take(MAX_RECENTS)
-        context.packageManager.getLaunchIntentForPackage(game.pkg)?.let(context::startActivity)
+        val launchIntent = runCatching { context.packageManager.getLaunchIntentForPackage(game.pkg) }.getOrNull()
+        if (launchIntent != null) {
+            runCatching { context.startActivity(launchIntent) }
+                .onSuccess {
+                    recentPackages = (listOf(game.pkg) + recentPackages.filterNot { it == game.pkg })
+                        .take(MAX_RECENTS)
+                }
+        }
     }
 
     MaterialTheme(
@@ -263,6 +276,8 @@ private fun App(context: ComponentActivity) {
                     )
                     Page.GAMES -> Games(
                         apps = installedApps,
+                        loadError = appLoadError,
+                        onRetryLoad = { appLoadAttempt++ },
                         favourites = favourites,
                         recentPackages = recentPackages,
                         onToggleFavourite = { pkg ->
@@ -423,7 +438,7 @@ private fun Home(
             }
         }
         Block {
-            Text("BLACK HALO GAMING v0.8", color = white, fontWeight = FontWeight.Bold)
+            Text("BLACK HALO GAMING v0.9", color = white, fontWeight = FontWeight.Bold)
             Text("A Black Halo Society production.", color = silver)
             Text(
                 "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
@@ -437,6 +452,8 @@ private fun Home(
 @Composable
 private fun Games(
     apps: List<Game>?,
+    loadError: String?,
+    onRetryLoad: () -> Unit,
     favourites: Set<String>,
     recentPackages: List<String>,
     onToggleFavourite: (String) -> Unit,
@@ -547,6 +564,19 @@ private fun Games(
             apps == null -> {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = silver)
+                }
+            }
+            loadError != null -> {
+                Column(
+                    Modifier.fillMaxWidth().weight(1f).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("LIBRARY UNAVAILABLE", color = white, fontWeight = FontWeight.Bold)
+                    Text(loadError, color = muted, fontSize = 12.sp)
+                    OutlinedButton(onClick = onRetryLoad) {
+                        Text("RETRY", color = silver)
+                    }
                 }
             }
             visibleApps.isEmpty() -> {
