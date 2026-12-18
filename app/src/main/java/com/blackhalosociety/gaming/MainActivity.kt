@@ -571,7 +571,7 @@ private fun Tools(context: Context) {
             Spacer(Modifier.height(8.dp))
             ToolShortcut("Battery & power settings", Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS))
             ToolShortcut("Display settings", Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS))
-            ToolShortcut("Do Not Disturb settings", Intent(android.provider.Settings.ACTION_ZEN_MODE_SETTINGS))
+            ToolShortcut("Sound settings", Intent(android.provider.Settings.ACTION_SOUND_SETTINGS))
             ToolShortcut(
                 "Black Halo Gaming app settings",
                 Intent(
