@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -42,8 +44,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Page(val title: String) {
-    HOME("Home"), GAMES("Games"), DEVICE("Device"), PROFILES("Profiles"), TOOLS("Tools")
+private enum class Page(val title: String, val symbol: String) {
+    HOME("Home", "⌂"), GAMES("Games", "▦"), DEVICE("Device", "◉"), PROFILES("Profiles", "◈"), TOOLS("Tools", "⚙")
 }
 
 private data class Game(val name: String, val pkg: String)
@@ -187,7 +189,7 @@ private fun App(context: ComponentActivity) {
                         NavigationBarItem(
                             selected = page == destination,
                             onClick = { page = destination },
-                            icon = { Text(destination.title.take(1), fontWeight = FontWeight.Bold) },
+                            icon = { Text(destination.symbol, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
                             label = { Text(destination.title, fontSize = 10.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = background,
@@ -296,7 +298,10 @@ private fun Home(
     onLaunch: (Game) -> Unit
 ) {
     val appByPackage = remember(apps) { apps.associateBy { it.pkg } }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Block {
             Text(
                 "YOUR ARENA. YOUR RULES.",
@@ -381,7 +386,7 @@ private fun Home(
             }
         }
         Block {
-            Text("BLACK HALO GAMING v0.5", color = white, fontWeight = FontWeight.Bold)
+            Text("BLACK HALO GAMING v0.6", color = white, fontWeight = FontWeight.Bold)
             Text("A Black Halo Society production.", color = silver)
             Text(
                 "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
@@ -529,7 +534,10 @@ private fun Games(
 
 @Composable
 private fun Device(context: Context) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Text("DEVICE PROFILE", color = white, fontWeight = FontWeight.Bold)
         Block {
             Info("Model", android.os.Build.MODEL ?: "Unavailable")
@@ -564,7 +572,10 @@ private fun Info(label: String, value: String) {
 
 @Composable
 private fun Profiles(selected: GamingProfile, onSelect: (GamingProfile) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Text("GAMING PREFERENCES", color = white, fontWeight = FontWeight.Bold)
         Text(
             "Choose the preference that describes your session. These are in-app presets only.",
@@ -663,7 +674,7 @@ private fun memory(context: Context): String {
 private fun Tools(context: Context) {
     val activity = context as? ComponentActivity
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("GAMING TOOLKIT", color = white, fontWeight = FontWeight.Bold)
