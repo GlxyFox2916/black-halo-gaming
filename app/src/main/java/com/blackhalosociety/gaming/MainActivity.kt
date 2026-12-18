@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val background = Color(0xFF101012)
@@ -73,6 +74,8 @@ private const val PREFS_NAME = "black_halo_gaming"
 private const val KEY_PROFILE = "selected_profile"
 private const val KEY_FAVOURITES = "favourite_packages"
 private const val KEY_RECENTS = "recent_packages"
+private const val KEY_SESSION_START = "session_started_at"
+private const val KEY_LAST_SESSION = "last_session_seconds"
 private const val MAX_RECENTS = 8
 
 @Composable
@@ -104,6 +107,16 @@ private fun App(context: ComponentActivity) {
                 .take(MAX_RECENTS)
         )
     }
+    var sessionStartedAt by remember { mutableLongStateOf(preferences.getLong(KEY_SESSION_START, 0L)) }
+    var lastSessionSeconds by remember { mutableLongStateOf(preferences.getLong(KEY_LAST_SESSION, 0L)) }
+    var sessionNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(sessionStartedAt) {
+        while (sessionStartedAt > 0L) {
+            sessionNow = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
 
     LaunchedEffect(context) {
         installedApps = withContext(Dispatchers.IO) {
@@ -130,6 +143,12 @@ private fun App(context: ComponentActivity) {
     }
     LaunchedEffect(recentPackages) {
         preferences.edit().putString(KEY_RECENTS, recentPackages.joinToString("|")).apply()
+    }
+    LaunchedEffect(sessionStartedAt) {
+        preferences.edit().putLong(KEY_SESSION_START, sessionStartedAt).apply()
+    }
+    LaunchedEffect(lastSessionSeconds) {
+        preferences.edit().putLong(KEY_LAST_SESSION, lastSessionSeconds).apply()
     }
 
     val launchApp: (Game) -> Unit = { game ->
@@ -212,6 +231,14 @@ private fun App(context: ComponentActivity) {
                         context = context,
                         apps = installedApps.orEmpty(),
                         recentPackages = recentPackages,
+                        sessionStartedAt = sessionStartedAt,
+                        sessionNow = sessionNow,
+                        lastSessionSeconds = lastSessionSeconds,
+                        onStartSession = { sessionStartedAt = System.currentTimeMillis() },
+                        onStopSession = {
+                            lastSessionSeconds = ((System.currentTimeMillis() - sessionStartedAt).coerceAtLeast(0L) / 1000L)
+                            sessionStartedAt = 0L
+                        },
                         onOpenLibrary = { page = Page.GAMES },
                         onLaunch = launchApp
                     )
@@ -248,6 +275,11 @@ private fun Home(
     context: Context,
     apps: List<Game>,
     recentPackages: List<String>,
+    sessionStartedAt: Long,
+    sessionNow: Long,
+    lastSessionSeconds: Long,
+    onStartSession: () -> Unit,
+    onStopSession: () -> Unit,
     onOpenLibrary: () -> Unit,
     onLaunch: (Game) -> Unit
 ) {
@@ -280,6 +312,20 @@ private fun Home(
                     Text("TOTAL MEMORY", color = muted, fontSize = 11.sp)
                     Text(memory(context), color = white, fontSize = 18.sp)
                 }
+            }
+        }
+        Block {
+            Text("SESSION CENTER", color = white, fontWeight = FontWeight.Bold)
+            val elapsed = if (sessionStartedAt > 0L) ((sessionNow - sessionStartedAt).coerceAtLeast(0L) / 1000L) else 0L
+            Text(if (sessionStartedAt > 0L) "SESSION ACTIVE" else "READY WHEN YOU ARE", color = silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(if (sessionStartedAt > 0L) formatDuration(elapsed) else "Last session: ${formatDuration(lastSessionSeconds)}", color = white, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text(if (sessionStartedAt > 0L) "Timer continues if you leave this screen or close the app." else "Track your play time locally on this device.", color = muted, fontSize = 11.sp)
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = if (sessionStartedAt > 0L) onStopSession else onStartSession,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303034), contentColor = white)
+            ) {
+                Text(if (sessionStartedAt > 0L) "END SESSION" else "START SESSION")
             }
         }
         Block {
@@ -316,7 +362,7 @@ private fun Home(
             }
         }
         Block {
-            Text("BLACK HALO GAMING v0.3", color = white, fontWeight = FontWeight.Bold)
+            Text("BLACK HALO GAMING v0.5", color = white, fontWeight = FontWeight.Bold)
             Text("A Black Halo Society production.", color = silver)
             Text(
                 "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
