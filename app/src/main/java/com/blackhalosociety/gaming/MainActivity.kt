@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val background = Color(0xFF101012)
 private val surface = Color(0xFF1C1C1F)
@@ -50,6 +53,8 @@ private enum class Page(val title: String, val symbol: String) {
 }
 
 private data class Game(val name: String, val pkg: String, val isSystem: Boolean)
+
+private data class SessionRecord(val startedAtMillis: Long, val durationSeconds: Long)
 
 private enum class LibraryFilter(val label: String) {
     ALL("All apps"), DOWNLOADED("Downloaded"), SYSTEM("System"), FAVOURITES("Favourites")
@@ -84,6 +89,8 @@ private const val KEY_RECENTS = "recent_packages"
 private const val KEY_SESSION_START = "session_started_at"
 private const val KEY_LAST_SESSION = "last_session_seconds"
 private const val KEY_SESSION_HISTORY = "session_history"
+private const val KEY_SESSION_RECORDS = "session_records"
+private const val MAX_SESSION_RECORDS = 20
 private const val KEY_SHOW_DEVICE_SNAPSHOT = "show_device_snapshot"
 private const val KEY_COMPACT_DASHBOARD = "compact_dashboard"
 private const val KEY_GAME_PROFILES = "game_profiles"
@@ -123,8 +130,19 @@ private fun App(context: ComponentActivity) {
     var sessionStartedAt by remember { mutableLongStateOf(preferences.getLong(KEY_SESSION_START, 0L)) }
     var lastSessionSeconds by remember { mutableLongStateOf(preferences.getLong(KEY_LAST_SESSION, 0L)) }
     var sessionHistory by remember {
-        mutableStateOf(preferences.getString(KEY_SESSION_HISTORY, "").orEmpty()
-            .split(",").mapNotNull { it.toLongOrNull() }.take(5))
+        mutableStateOf(
+            preferences.getString(KEY_SESSION_RECORDS, null)?.split(",")?.mapNotNull { entry ->
+                val parts = entry.split(":", limit = 2)
+                if (parts.size != 2) null else {
+                    val startedAt = parts[0].toLongOrNull()
+                    val duration = parts[1].toLongOrNull()
+                    if (startedAt == null || duration == null || duration < 0L) null
+                    else SessionRecord(startedAt, duration)
+                }
+            }?.take(MAX_SESSION_RECORDS) ?: preferences.getString(KEY_SESSION_HISTORY, "").orEmpty()
+                .split(",").mapNotNull { it.toLongOrNull()?.takeIf { duration -> duration >= 0L } }
+                .take(5).map { SessionRecord(0L, it) }
+        )
     }
     var sessionNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showDeviceSnapshot by remember { mutableStateOf(preferences.getBoolean(KEY_SHOW_DEVICE_SNAPSHOT, true)) }
@@ -196,7 +214,10 @@ private fun App(context: ComponentActivity) {
     }
 
     LaunchedEffect(sessionHistory) {
-        preferences.edit().putString(KEY_SESSION_HISTORY, sessionHistory.joinToString(",")).apply()
+        preferences.edit().putString(
+            KEY_SESSION_RECORDS,
+            sessionHistory.joinToString(",") { "${it.startedAtMillis}:${it.durationSeconds}" }
+        ).apply()
     }
 
     val launchApp: (Game) -> Unit = { game ->
@@ -291,7 +312,9 @@ private fun App(context: ComponentActivity) {
                         onStartSession = { sessionStartedAt = System.currentTimeMillis() },
                         onStopSession = {
                             lastSessionSeconds = ((System.currentTimeMillis() - sessionStartedAt).coerceAtLeast(0L) / 1000L)
-                            sessionHistory = (listOf(lastSessionSeconds) + sessionHistory).take(5)
+                            sessionHistory = (
+                                listOf(SessionRecord(sessionStartedAt, lastSessionSeconds)) + sessionHistory
+                            ).take(MAX_SESSION_RECORDS)
                             sessionStartedAt = 0L
                         },
                         onOpenLibrary = { page = Page.GAMES },
@@ -356,7 +379,7 @@ private fun Home(
     sessionStartedAt: Long,
     sessionNow: Long,
     lastSessionSeconds: Long,
-    sessionHistory: List<Long>,
+    sessionHistory: List<SessionRecord>,
     onStartSession: () -> Unit,
     onStopSession: () -> Unit,
     onOpenLibrary: () -> Unit,
@@ -416,13 +439,22 @@ private fun Home(
             if (sessionHistory.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text("RECENT SESSIONS", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                sessionHistory.forEachIndexed { index, duration ->
-                    Text("${index + 1}. ${formatDuration(duration)}", color = silver, fontSize = 12.sp)
+                sessionHistory.take(5).forEachIndexed { index, record ->
+                    val dateLabel = if (record.startedAtMillis > 0L) {
+                        SimpleDateFormat("dd MMM yyyy • HH:mm", Locale.getDefault()).format(Date(record.startedAtMillis))
+                    } else {
+                        "Earlier session"
+                    }
+                    Text(
+                        "${index + 1}. $dateLabel  —  ${formatDuration(record.durationSeconds)}",
+                        color = silver,
+                        fontSize = 12.sp
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
-                val recordedTotal = sessionHistory.sum()
+                val recordedTotal = sessionHistory.sumOf { it.durationSeconds }
                 val recordedAverage = recordedTotal / sessionHistory.size
-                val recordedLongest = sessionHistory.maxOrNull() ?: 0L
+                val recordedLongest = sessionHistory.maxOfOrNull { it.durationSeconds } ?: 0L
                 Text("SESSION INSIGHTS • LAST ${sessionHistory.size}", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -438,7 +470,7 @@ private fun Home(
                         Text(formatDuration(recordedLongest), color = white, fontWeight = FontWeight.Bold)
                     }
                 }
-                Text("Based on the five most recent completed sessions saved on this device.", color = muted, fontSize = 10.sp)
+                Text("Based on up to 20 recent completed manual sessions saved on this device. Older entries are retained during the upgrade; their original dates were not recorded.", color = muted, fontSize = 10.sp)
             }
             Spacer(Modifier.height(8.dp))
             Button(
@@ -482,7 +514,7 @@ private fun Home(
             }
         }
         Block {
-            Text("BLACK HALO GAMING v1.2", color = white, fontWeight = FontWeight.Bold)
+            Text("BLACK HALO GAMING v1.3", color = white, fontWeight = FontWeight.Bold)
             Text("A Black Halo Society production.", color = silver)
             Text(
                 "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
@@ -917,7 +949,7 @@ private fun AppSettings(
         Block {
             Text("ABOUT", color = white, fontWeight = FontWeight.Bold)
             Info("Application", "Black Halo Gaming")
-            Info("Version", "1.2.0")
+            Info("Version", "1.3.0")
             Info("Publisher", "Black Halo Society")
             Text("Different Minds. One Vision.", color = silver, fontSize = 12.sp)
         }

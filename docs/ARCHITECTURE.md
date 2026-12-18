@@ -101,3 +101,8 @@ Dashboard display preferences are stored in the existing private SharedPreferenc
 ## Per-app profile preferences (v1.2.0)
 
 Each launchable package can store one of the existing `GamingProfile` values in private SharedPreferences. The library exposes a compact cycle control per row. The selected value is a user preference label only; no system setting is changed and no performance effect is implied. Unknown or malformed stored values are ignored safely, and missing values default to Balanced.
+
+
+## Dated session history (v1.3.0)
+
+Completed manual sessions are stored as start-time and duration pairs in the existing private preferences store. The app retains up to 20 recent records and derives total, average, and longest duration from that set. Legacy duration-only entries are migrated with a zero timestamp so they remain visible as earlier sessions without inventing dates. No foreground-app monitoring, additional permission, or background service is added.

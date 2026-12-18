@@ -82,3 +82,11 @@ The GitHub Actions artifact is a debug build for testing, not a Play Store-signe
 - A missing per-app selection defaults to Balanced.
 - These are descriptive preferences only; they do not apply Android system settings or modify CPU/GPU behaviour.
 - No new permissions or background services are introduced.
+
+
+## v1.3.0 — dated session history
+
+- Session records now retain their start timestamp and duration, with the most recent 20 completed manual sessions available for insights.
+- Home shows dates and times for newly recorded sessions, plus total, average, and longest duration across the retained history.
+- Existing v1.2 session-duration records are migrated and preserved; their original dates are shown as unavailable because earlier versions did not store timestamps.
+- Session tracking remains user-started and local. It does not detect foreground games or claim game-specific play time.
