@@ -560,9 +560,8 @@ private fun Games(
 ) {
     var search by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf(LibraryFilter.ALL) }
-    var recentFirst by remember { mutableStateOf(false) }
 
-    val visibleApps = remember(apps, favourites, recentPackages, search, selectedFilter, recentFirst) {
+    val visibleApps = remember(apps, favourites, recentPackages, search, selectedFilter, librarySort) {
         apps.orEmpty()
             .filter {
                 when (selectedFilter) {
