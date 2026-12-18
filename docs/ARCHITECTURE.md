@@ -69,3 +69,12 @@ The five primary destinations use compact symbolic navigation marks with persist
 ## App library organisation (v0.7)
 
 The library can be filtered to show all launchable apps, downloaded apps, system apps, or user favourites. A recently launched sort option uses the locally stored launch history. Search applies within the selected filter, and the library labels system entries while continuing to describe its contents accurately as launchable apps rather than claiming every entry is a game. No new permissions or privileged package access are introduced.
+
+
+## Session insights and app-level tools (v0.8)
+
+The Home session center summarizes the five most recent completed sessions stored locally: combined duration, average duration, and longest duration. These are summaries of manually started and stopped timers, not detected foreground-game time.
+
+Each launchable app entry offers an Android App info shortcut through the public application-details settings action. The user remains in control of reviewing permissions, storage, and other app settings. No permissions are changed automatically and no storage usage is inferred.
+
+The app library continues to provide search, category filters, favourites, and recent-launch ordering. All session history and favourites remain local to the device.
