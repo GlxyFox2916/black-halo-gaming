@@ -78,3 +78,8 @@ The Home session center summarizes the five most recent completed sessions store
 Each launchable app entry offers an Android App info shortcut through the public application-details settings action. The user remains in control of reviewing permissions, storage, and other app settings. No permissions are changed automatically and no storage usage is inferred.
 
 The app library continues to provide search, category filters, favourites, and recent-launch ordering. All session history and favourites remain local to the device.
+
+
+## Stability and recovery (v0.9)
+
+App-library discovery runs off the main thread. If discovery fails, the library presents a recoverable error state and a user-triggered retry instead of remaining on an indefinite loading indicator. App launch failures are contained; a package is added to recent-launch history only after Android accepts the launch request. These changes improve failure handling without adding permissions or background monitoring.
