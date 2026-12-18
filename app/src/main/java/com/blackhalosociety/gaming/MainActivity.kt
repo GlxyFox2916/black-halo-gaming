@@ -76,6 +76,7 @@ private const val KEY_FAVOURITES = "favourite_packages"
 private const val KEY_RECENTS = "recent_packages"
 private const val KEY_SESSION_START = "session_started_at"
 private const val KEY_LAST_SESSION = "last_session_seconds"
+private const val KEY_SESSION_HISTORY = "session_history"
 private const val MAX_RECENTS = 8
 
 @Composable
@@ -109,6 +110,10 @@ private fun App(context: ComponentActivity) {
     }
     var sessionStartedAt by remember { mutableLongStateOf(preferences.getLong(KEY_SESSION_START, 0L)) }
     var lastSessionSeconds by remember { mutableLongStateOf(preferences.getLong(KEY_LAST_SESSION, 0L)) }
+    var sessionHistory by remember {
+        mutableStateOf(preferences.getString(KEY_SESSION_HISTORY, "").orEmpty()
+            .split(",").mapNotNull { it.toLongOrNull() }.take(5))
+    }
     var sessionNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(sessionStartedAt) {
@@ -149,6 +154,10 @@ private fun App(context: ComponentActivity) {
     }
     LaunchedEffect(lastSessionSeconds) {
         preferences.edit().putLong(KEY_LAST_SESSION, lastSessionSeconds).apply()
+    }
+
+    LaunchedEffect(sessionHistory) {
+        preferences.edit().putString(KEY_SESSION_HISTORY, sessionHistory.joinToString(",")).apply()
     }
 
     val launchApp: (Game) -> Unit = { game ->
@@ -234,9 +243,11 @@ private fun App(context: ComponentActivity) {
                         sessionStartedAt = sessionStartedAt,
                         sessionNow = sessionNow,
                         lastSessionSeconds = lastSessionSeconds,
+                        sessionHistory = sessionHistory,
                         onStartSession = { sessionStartedAt = System.currentTimeMillis() },
                         onStopSession = {
                             lastSessionSeconds = ((System.currentTimeMillis() - sessionStartedAt).coerceAtLeast(0L) / 1000L)
+                            sessionHistory = (listOf(lastSessionSeconds) + sessionHistory).take(5)
                             sessionStartedAt = 0L
                         },
                         onOpenLibrary = { page = Page.GAMES },
@@ -278,6 +289,7 @@ private fun Home(
     sessionStartedAt: Long,
     sessionNow: Long,
     lastSessionSeconds: Long,
+    sessionHistory: List<Long>,
     onStartSession: () -> Unit,
     onStopSession: () -> Unit,
     onOpenLibrary: () -> Unit,
@@ -320,6 +332,13 @@ private fun Home(
             Text(if (sessionStartedAt > 0L) "SESSION ACTIVE" else "READY WHEN YOU ARE", color = silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text(if (sessionStartedAt > 0L) formatDuration(elapsed) else "Last session: ${formatDuration(lastSessionSeconds)}", color = white, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Text(if (sessionStartedAt > 0L) "Timer continues if you leave this screen or close the app." else "Track your play time locally on this device.", color = muted, fontSize = 11.sp)
+            if (sessionHistory.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text("RECENT SESSIONS", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                sessionHistory.forEachIndexed { index, duration ->
+                    Text("${index + 1}. ${formatDuration(duration)}", color = silver, fontSize = 12.sp)
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = if (sessionStartedAt > 0L) onStopSession else onStartSession,
