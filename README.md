@@ -73,3 +73,12 @@ The GitHub Actions artifact is a debug build for testing, not a Play Store-signe
 - Adds a compact Home dashboard spacing option.
 - Adds a launchable-app library snapshot to Home.
 - Keeps preferences local and avoids new permissions or background services.
+
+
+## v1.2.0 — per-app profile preferences
+
+- Each launchable app row includes a compact profile selector that cycles through Balanced, Battery-conscious, and Immersive.
+- Per-app selections are stored locally in the existing private SharedPreferences store and persist across restarts.
+- A missing per-app selection defaults to Balanced.
+- These are descriptive preferences only; they do not apply Android system settings or modify CPU/GPU behaviour.
+- No new permissions or background services are introduced.
