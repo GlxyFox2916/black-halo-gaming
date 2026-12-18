@@ -86,6 +86,7 @@ private const val KEY_LAST_SESSION = "last_session_seconds"
 private const val KEY_SESSION_HISTORY = "session_history"
 private const val KEY_SHOW_DEVICE_SNAPSHOT = "show_device_snapshot"
 private const val KEY_COMPACT_DASHBOARD = "compact_dashboard"
+private const val KEY_GAME_PROFILES = "game_profiles"
 private const val MAX_RECENTS = 8
 
 @Composable
@@ -128,12 +129,23 @@ private fun App(context: ComponentActivity) {
     var sessionNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showDeviceSnapshot by remember { mutableStateOf(preferences.getBoolean(KEY_SHOW_DEVICE_SNAPSHOT, true)) }
     var compactDashboard by remember { mutableStateOf(preferences.getBoolean(KEY_COMPACT_DASHBOARD, false)) }
+    var gameProfiles by remember {
+        mutableStateOf(
+            preferences.getStringSet(KEY_GAME_PROFILES, emptySet()).orEmpty().mapNotNull { entry ->
+                val parts = entry.split("=", limit = 2)
+                if (parts.size != 2) null else runCatching { parts[0] to GamingProfile.valueOf(parts[1]) }.getOrNull()
+            }.toMap()
+        )
+    }
 
     LaunchedEffect(showDeviceSnapshot) {
         preferences.edit().putBoolean(KEY_SHOW_DEVICE_SNAPSHOT, showDeviceSnapshot).apply()
     }
     LaunchedEffect(compactDashboard) {
         preferences.edit().putBoolean(KEY_COMPACT_DASHBOARD, compactDashboard).apply()
+    }
+    LaunchedEffect(gameProfiles) {
+        preferences.edit().putStringSet(KEY_GAME_PROFILES, gameProfiles.map { (pkg, profile) -> "$pkg=${profile.name}" }.toSet()).apply()
     }
 
     LaunchedEffect(sessionStartedAt) {
@@ -292,6 +304,8 @@ private fun App(context: ComponentActivity) {
                         loadError = appLoadError,
                         onRetryLoad = { appLoadAttempt++ },
                         favourites = favourites,
+                        gameProfiles = gameProfiles,
+                        onProfileChange = { pkg, profile -> gameProfiles = gameProfiles + (pkg to profile) },
                         recentPackages = recentPackages,
                         onToggleFavourite = { pkg ->
                             favourites = if (pkg in favourites) favourites - pkg else favourites + pkg
@@ -468,7 +482,7 @@ private fun Home(
             }
         }
         Block {
-            Text("BLACK HALO GAMING v1.0", color = white, fontWeight = FontWeight.Bold)
+            Text("BLACK HALO GAMING v1.2", color = white, fontWeight = FontWeight.Bold)
             Text("A Black Halo Society production.", color = silver)
             Text(
                 "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
@@ -485,6 +499,8 @@ private fun Games(
     loadError: String?,
     onRetryLoad: () -> Unit,
     favourites: Set<String>,
+    gameProfiles: Map<String, GamingProfile>,
+    onProfileChange: (String, GamingProfile) -> Unit,
     recentPackages: List<String>,
     onToggleFavourite: (String) -> Unit,
     onLaunch: (Game) -> Unit,
@@ -529,7 +545,7 @@ private fun Games(
     Column(modifier.fillMaxWidth()) {
         Text("APP LIBRARY", color = white, fontWeight = FontWeight.Bold)
         Text(
-            "Organise launchable apps on this device. Some entries may not be games.",
+            "Organise launchable apps on this device. Tap a profile label on any app to cycle its saved preference. Some entries may not be games.",
             color = muted,
             fontSize = 11.sp
         )
@@ -663,6 +679,13 @@ private fun Games(
                                         fontSize = 22.sp
                                     )
                                 }
+                                TextButton(onClick = {
+                                    val current = gameProfiles[app.pkg] ?: GamingProfile.BALANCED
+                                    val next = GamingProfile.values()[(GamingProfile.values().indexOf(current) + 1) % GamingProfile.values().size]
+                                    onProfileChange(app.pkg, next)
+                                }) {
+                                    Text((gameProfiles[app.pkg] ?: GamingProfile.BALANCED).title.uppercase(), color = silver, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
                                 TextButton(onClick = { onAppInfo(app.pkg) }) {
                                     Text("INFO", color = muted, fontWeight = FontWeight.Bold)
                                 }
@@ -758,7 +781,7 @@ private fun Profiles(selected: GamingProfile, onSelect: (GamingProfile) -> Unit)
             }
         }
         Text(
-            "Important: selecting a preference does not tune CPU/GPU clocks, change ColorOS Trinity Engine, or apply system power settings.",
+            "Per-game profile labels are saved preferences only. They do not automatically change Android settings, tune CPU/GPU clocks, or control ColorOS Trinity Engine.",
             color = muted,
             fontSize = 11.sp
         )
@@ -894,7 +917,7 @@ private fun AppSettings(
         Block {
             Text("ABOUT", color = white, fontWeight = FontWeight.Bold)
             Info("Application", "Black Halo Gaming")
-            Info("Version", "1.1.0")
+            Info("Version", "1.2.0")
             Info("Publisher", "Black Halo Society")
             Text("Different Minds. One Vision.", color = silver, fontSize = 12.sp)
         }
