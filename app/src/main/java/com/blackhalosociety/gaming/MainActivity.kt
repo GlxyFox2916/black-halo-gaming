@@ -14,6 +14,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,7 +49,11 @@ private enum class Page(val title: String, val symbol: String) {
     HOME("Home", "⌂"), GAMES("Games", "▦"), DEVICE("Device", "◉"), PROFILES("Profiles", "◈"), TOOLS("Tools", "⚙")
 }
 
-private data class Game(val name: String, val pkg: String)
+private data class Game(val name: String, val pkg: String, val isSystem: Boolean)
+
+private enum class LibraryFilter(val label: String) {
+    ALL("All apps"), DOWNLOADED("Downloaded"), SYSTEM("System"), FAVOURITES("Favourites")
+}
 
 private enum class GamingProfile(
     val title: String,
@@ -133,7 +138,8 @@ private fun App(context: ComponentActivity) {
                 .map {
                     Game(
                         it.loadLabel(context.packageManager).toString(),
-                        it.activityInfo.packageName
+                        it.activityInfo.packageName,
+                        (it.activityInfo.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
                     )
                 }
                 .distinctBy { it.pkg }
@@ -258,6 +264,7 @@ private fun App(context: ComponentActivity) {
                     Page.GAMES -> Games(
                         apps = installedApps,
                         favourites = favourites,
+                        recentPackages = recentPackages,
                         onToggleFavourite = { pkg ->
                             favourites = if (pkg in favourites) favourites - pkg else favourites + pkg
                         },
@@ -386,7 +393,7 @@ private fun Home(
             }
         }
         Block {
-            Text("BLACK HALO GAMING v0.6", color = white, fontWeight = FontWeight.Bold)
+            Text("BLACK HALO GAMING v0.7", color = white, fontWeight = FontWeight.Bold)
             Text("A Black Halo Society production.", color = silver)
             Text(
                 "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
@@ -401,31 +408,50 @@ private fun Home(
 private fun Games(
     apps: List<Game>?,
     favourites: Set<String>,
+    recentPackages: List<String>,
     onToggleFavourite: (String) -> Unit,
     onLaunch: (Game) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var search by remember { mutableStateOf("") }
-    var favouritesOnly by remember { mutableStateOf(false) }
+    var selectedFilter by remember { mutableStateOf(LibraryFilter.ALL) }
+    var recentFirst by remember { mutableStateOf(false) }
 
-    val visibleApps = remember(apps, favourites, search, favouritesOnly) {
+    val visibleApps = remember(apps, favourites, recentPackages, search, selectedFilter, recentFirst) {
         apps.orEmpty()
-            .filter { !favouritesOnly || it.pkg in favourites }
+            .filter {
+                when (selectedFilter) {
+                    LibraryFilter.ALL -> true
+                    LibraryFilter.DOWNLOADED -> !it.isSystem
+                    LibraryFilter.SYSTEM -> it.isSystem
+                    LibraryFilter.FAVOURITES -> it.pkg in favourites
+                }
+            }
             .filter {
                 search.isBlank() ||
                     it.name.contains(search.trim(), ignoreCase = true) ||
                     it.pkg.contains(search.trim(), ignoreCase = true)
             }
-            .sortedWith(
-                compareByDescending<Game> { it.pkg in favourites }
-                    .thenBy { it.name.lowercase() }
-            )
+            .let { filtered ->
+                if (recentFirst) {
+                    filtered.sortedBy { game ->
+                        recentPackages.indexOf(game.pkg).let { index ->
+                            if (index < 0) Int.MAX_VALUE else index
+                        }
+                    }
+                } else {
+                    filtered.sortedWith(
+                        compareByDescending<Game> { it.pkg in favourites }
+                            .thenBy { it.name.lowercase() }
+                    )
+                }
+            }
     }
 
     Column(modifier.fillMaxWidth()) {
         Text("APP LIBRARY", color = white, fontWeight = FontWeight.Bold)
         Text(
-            "Launchable apps on this device • not all entries are games",
+            "Organise launchable apps on this device. Some entries may not be games.",
             color = muted,
             fontSize = 11.sp
         )
@@ -448,22 +474,40 @@ private fun Games(
             )
         )
         Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            LibraryFilter.values().forEach { filter ->
+                FilterChip(
+                    selected = selectedFilter == filter,
+                    onClick = { selectedFilter = filter },
+                    label = { Text(filter.label) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF303034),
+                        selectedLabelColor = white,
+                        labelColor = silver
+                    )
+                )
+            }
             FilterChip(
-                selected = favouritesOnly,
-                onClick = { favouritesOnly = !favouritesOnly },
-                label = { Text("Favourites") },
+                selected = recentFirst,
+                onClick = { recentFirst = !recentFirst },
+                label = { Text("Recently launched") },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = Color(0xFF303034),
                     selectedLabelColor = white,
                     labelColor = silver
                 )
             )
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                if (apps == null) "Loading…" else "${visibleApps.size} / ${apps.size} apps",
+                if (apps == null) "Loading…" else "${visibleApps.size} shown • ${apps.size} total",
                 color = muted,
                 fontSize = 11.sp
             )
@@ -480,10 +524,14 @@ private fun Games(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        if (favouritesOnly && favourites.isEmpty()) {
-                            "No favourites yet. Tap the star beside an app to pin it."
-                        } else {
-                            "No apps match this search."
+                        when {
+                            selectedFilter == LibraryFilter.FAVOURITES ->
+                                "No favourites yet. Tap the star beside an app to pin it."
+                            selectedFilter == LibraryFilter.DOWNLOADED ->
+                                "No downloaded apps match this search."
+                            selectedFilter == LibraryFilter.SYSTEM ->
+                                "No system apps match this search."
+                            else -> "No apps match this search."
                         },
                         color = muted
                     )
@@ -511,7 +559,11 @@ private fun Games(
                                         .padding(vertical = 4.dp)
                                 ) {
                                     Text(app.name, color = white, fontWeight = FontWeight.SemiBold)
-                                    Text(app.pkg, color = muted, fontSize = 10.sp)
+                                    Text(
+                                        if (app.isSystem) "SYSTEM APP • ${app.pkg}" else app.pkg,
+                                        color = muted,
+                                        fontSize = 10.sp
+                                    )
                                 }
                                 TextButton(onClick = { onToggleFavourite(app.pkg) }) {
                                     Text(
@@ -531,7 +583,6 @@ private fun Games(
         }
     }
 }
-
 @Composable
 private fun Device(context: Context) {
     Column(
