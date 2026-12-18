@@ -26,6 +26,7 @@ Run `gradle assembleDebug`.
 - Show recently launched apps on Home and reopen them quickly.
 - Persist favourites, recent launches, and the selected gaming preference across app restarts.
 - Keep app discovery off the UI thread and cache the list for the current app session.
+- Display the official Black Halo Society eclipse emblem in the app header using an Android vector drawable.
 
 ## Current limitations
 
