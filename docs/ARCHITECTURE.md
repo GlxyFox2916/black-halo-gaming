@@ -64,3 +64,8 @@ The device screen reports Android-visible available processor count, battery tem
 ## Navigation and layout refinement (v0.6)
 
 The five primary destinations use compact symbolic navigation marks with persistent text labels. Home, Device, Profiles, and Tools content are vertically scrollable so smaller phone screens can reach every control and diagnostic row. The Games library retains its own lazy list and search layout to avoid nesting a second scrolling container around the app list. The interface remains monochrome and uses standard Material 3 navigation components.
+
+
+## App library organisation (v0.7)
+
+The library can be filtered to show all launchable apps, downloaded apps, system apps, or user favourites. A recently launched sort option uses the locally stored launch history. Search applies within the selected filter, and the library labels system entries while continuing to describe its contents accurately as launchable apps rather than claiming every entry is a game. No new permissions or privileged package access are introduced.
