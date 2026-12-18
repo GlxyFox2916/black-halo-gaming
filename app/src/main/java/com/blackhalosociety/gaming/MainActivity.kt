@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.BatteryManager
+import android.os.PowerManager
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -465,16 +467,19 @@ private fun Device(context: Context) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("DEVICE PROFILE", color = white, fontWeight = FontWeight.Bold)
         Block {
-            Info("Model", "CPH2565")
-            Info("Processor", "Snapdragon 680")
-            Info("Graphics", "Adreno 610")
-            Info("RAM", "8 GB specified")
-            Info("Android", android.os.Build.VERSION.RELEASE)
+            Info("Model", android.os.Build.MODEL ?: "Unavailable")
+            Info("Processor", "Snapdragon 680 (device profile)")
+            Info("Graphics", "Adreno 610 (device profile)")
+            Info("Android", android.os.Build.VERSION.RELEASE ?: "Unavailable")
+            Info("Available processors", Runtime.getRuntime().availableProcessors().toString())
             Info("Battery", battery(context))
+            Info("Battery temperature", batteryTemperature(context))
+            Info("Thermal status", thermalStatus(context))
             Info("Total memory", memory(context))
+            Info("Available memory", availableMemory(context))
         }
         Text(
-            "FPS, GPU load and thermal readings are not reported because reliable access is not available here.",
+            "Processor count is the number available to this app process, not CPU usage or clock speed. Thermal status is Android's public device status when supported. FPS and GPU load are not exposed to this ordinary app.",
             color = muted,
             fontSize = 11.sp
         )
@@ -543,6 +548,34 @@ private fun battery(context: Context): String {
     val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     return if (level in 0..100) "$level%" else "Unavailable"
+}
+
+private fun availableMemory(context: Context): String {
+    val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    val info = ActivityManager.MemoryInfo()
+    manager.getMemoryInfo(info)
+    return String.format("%.1f GB", info.availMem / (1024.0 * 1024.0 * 1024.0))
+}
+
+private fun batteryTemperature(context: Context): String {
+    val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val tenthsC = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+    return if (tenthsC >= 0) String.format("%.1f °C", tenthsC / 10.0) else "Unavailable"
+}
+
+private fun thermalStatus(context: Context): String {
+    if (android.os.Build.VERSION.SDK_INT < 29) return "Not supported by Android version"
+    val manager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    return when (manager.currentThermalStatus) {
+        PowerManager.THERMAL_STATUS_NONE -> "Normal"
+        PowerManager.THERMAL_STATUS_LIGHT -> "Light"
+        PowerManager.THERMAL_STATUS_MODERATE -> "Moderate"
+        PowerManager.THERMAL_STATUS_SEVERE -> "Severe"
+        PowerManager.THERMAL_STATUS_CRITICAL -> "Critical"
+        PowerManager.THERMAL_STATUS_EMERGENCY -> "Emergency"
+        PowerManager.THERMAL_STATUS_SHUTDOWN -> "Shutdown"
+        else -> "Unknown"
+    }
 }
 
 private fun memory(context: Context): String {
