@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Page(val title: String, val symbol: String) {
-    HOME("Home", "⌂"), GAMES("Games", "▦"), DEVICE("Device", "◉"), PROFILES("Profiles", "◈"), TOOLS("Tools", "⚙")
+    HOME("Home", "⌂"), GAMES("Games", "▦"), DEVICE("Device", "◉"), PROFILES("Profiles", "◈"), TOOLS("Tools", "⚙"), SETTINGS("Settings", "☷")
 }
 
 private data class Game(val name: String, val pkg: String, val isSystem: Boolean)
@@ -84,6 +84,8 @@ private const val KEY_RECENTS = "recent_packages"
 private const val KEY_SESSION_START = "session_started_at"
 private const val KEY_LAST_SESSION = "last_session_seconds"
 private const val KEY_SESSION_HISTORY = "session_history"
+private const val KEY_SHOW_DEVICE_SNAPSHOT = "show_device_snapshot"
+private const val KEY_COMPACT_DASHBOARD = "compact_dashboard"
 private const val MAX_RECENTS = 8
 
 @Composable
@@ -124,6 +126,15 @@ private fun App(context: ComponentActivity) {
             .split(",").mapNotNull { it.toLongOrNull() }.take(5))
     }
     var sessionNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showDeviceSnapshot by remember { mutableStateOf(preferences.getBoolean(KEY_SHOW_DEVICE_SNAPSHOT, true)) }
+    var compactDashboard by remember { mutableStateOf(preferences.getBoolean(KEY_COMPACT_DASHBOARD, false)) }
+
+    LaunchedEffect(showDeviceSnapshot) {
+        preferences.edit().putBoolean(KEY_SHOW_DEVICE_SNAPSHOT, showDeviceSnapshot).apply()
+    }
+    LaunchedEffect(compactDashboard) {
+        preferences.edit().putBoolean(KEY_COMPACT_DASHBOARD, compactDashboard).apply()
+    }
 
     LaunchedEffect(sessionStartedAt) {
         while (sessionStartedAt > 0L) {
@@ -272,7 +283,9 @@ private fun App(context: ComponentActivity) {
                             sessionStartedAt = 0L
                         },
                         onOpenLibrary = { page = Page.GAMES },
-                        onLaunch = launchApp
+                        onLaunch = launchApp,
+                        showDeviceSnapshot = showDeviceSnapshot,
+                        compactDashboard = compactDashboard
                     )
                     Page.GAMES -> Games(
                         apps = installedApps,
@@ -299,6 +312,12 @@ private fun App(context: ComponentActivity) {
                     Page.DEVICE -> Device(context)
                     Page.PROFILES -> Profiles(selectedProfile) { selectedProfile = it }
                     Page.TOOLS -> Tools(context)
+                    Page.SETTINGS -> AppSettings(
+                        showDeviceSnapshot = showDeviceSnapshot,
+                        compactDashboard = compactDashboard,
+                        onShowDeviceSnapshotChange = { showDeviceSnapshot = it },
+                        onCompactDashboardChange = { compactDashboard = it }
+                    )
                 }
             }
         }
@@ -327,12 +346,14 @@ private fun Home(
     onStartSession: () -> Unit,
     onStopSession: () -> Unit,
     onOpenLibrary: () -> Unit,
-    onLaunch: (Game) -> Unit
+    onLaunch: (Game) -> Unit,
+    showDeviceSnapshot: Boolean,
+    compactDashboard: Boolean
 ) {
     val appByPackage = remember(apps) { apps.associateBy { it.pkg } }
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compactDashboard) 7.dp else 12.dp)
     ) {
         Block {
             Text(
@@ -343,23 +364,32 @@ private fun Home(
             )
             Text("Different Minds. One Vision.", color = silver)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Card(
-                Modifier.weight(1f),
-                colors = CardDefaults.cardColors(containerColor = surface)
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("BATTERY", color = muted, fontSize = 11.sp)
-                    Text(battery(context), color = white, fontSize = 22.sp)
+        if (showDeviceSnapshot) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = surface)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("BATTERY", color = muted, fontSize = 11.sp)
+                        Text(battery(context), color = white, fontSize = 22.sp)
+                    }
+                }
+                Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = surface)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("TOTAL MEMORY", color = muted, fontSize = 11.sp)
+                        Text(memory(context), color = white, fontSize = 18.sp)
+                    }
                 }
             }
-            Card(
-                Modifier.weight(1f),
-                colors = CardDefaults.cardColors(containerColor = surface)
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("TOTAL MEMORY", color = muted, fontSize = 11.sp)
-                    Text(memory(context), color = white, fontSize = 18.sp)
+        }
+        Block {
+            Text("LIBRARY SNAPSHOT", color = white, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Text("LAUNCHABLE APPS", color = muted, fontSize = 9.sp)
+                    Text(apps.size.toString(), color = white, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                }
+                Column {
+                    Text("FAVOURITES", color = muted, fontSize = 9.sp)
+                    Text("Open Games to manage", color = silver, fontSize = 12.sp)
                 }
             }
         }
@@ -827,6 +857,48 @@ private fun Tools(context: Context) {
                 fontSize = 12.sp
             )
         }
+    }
+}
+
+
+@Composable
+private fun AppSettings(
+    showDeviceSnapshot: Boolean,
+    compactDashboard: Boolean,
+    onShowDeviceSnapshotChange: (Boolean) -> Unit,
+    onCompactDashboardChange: (Boolean) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("APP PREFERENCES", color = white, fontWeight = FontWeight.Bold)
+        Text("Personalise the Black Halo Gaming dashboard. Your choices are saved locally on this device.", color = muted, fontSize = 12.sp)
+        Block {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("Device snapshot", color = white, fontWeight = FontWeight.SemiBold)
+                    Text("Show battery and total memory on Home.", color = muted, fontSize = 11.sp)
+                }
+                Switch(checked = showDeviceSnapshot, onCheckedChange = onShowDeviceSnapshotChange)
+            }
+            HorizontalDivider(color = Color(0xFF39393D))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("Compact dashboard", color = white, fontWeight = FontWeight.SemiBold)
+                    Text("Reduce spacing between Home sections.", color = muted, fontSize = 11.sp)
+                }
+                Switch(checked = compactDashboard, onCheckedChange = onCompactDashboardChange)
+            }
+        }
+        Block {
+            Text("ABOUT", color = white, fontWeight = FontWeight.Bold)
+            Info("Application", "Black Halo Gaming")
+            Info("Version", "1.1.0")
+            Info("Publisher", "Black Halo Society")
+            Text("Different Minds. One Vision.", color = silver, fontSize = 12.sp)
+        }
+        Text("These preferences change the app interface only. They do not alter Android, ColorOS, or device performance settings.", color = muted, fontSize = 11.sp)
     }
 }
 
