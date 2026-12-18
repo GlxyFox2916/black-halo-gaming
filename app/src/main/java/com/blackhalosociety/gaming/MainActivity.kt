@@ -1,4 +1,5 @@
 package com.blackhalosociety.gaming
+
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
@@ -18,36 +19,339 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-private val dark=Color(0xFF090A0D); private val panel=Color(0xFF17191F); private val silver=Color(0xFFD9DCE2); private val red=Color(0xFFB32636); private val muted=Color(0xFF9298A3)
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{App(this)}}}
-private enum class Page(val title:String){HOME("Home"),GAMES("Games"),DEVICE("Device"),PROFILES("Profiles")}
-@Composable private fun App(c:ComponentActivity){
- var page by remember{mutableStateOf(Page.HOME)}
- MaterialTheme(colorScheme=darkColorScheme(primary=red,background=dark,surface=panel,onSurface=silver)){
-  Scaffold(containerColor=dark,bottomBar={NavigationBar(containerColor=panel){Page.values().forEach{p->NavigationBarItem(selected=page==p,onClick={page=p},icon={Text(p.title.take(1))},label={Text(p.title,fontSize=10.sp)})}}}){
-   Column(Modifier.fillMaxSize().padding(it).padding(18.dp)){
-    Text("BLACK HALO",color=silver,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp)
-    Text("GAMING",color=red,fontSize=27.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
-    Spacer(Modifier.height(20.dp))
-    when(page){Page.HOME->Home(c);Page.GAMES->Games(c);Page.DEVICE->Device(c);Page.PROFILES->Profiles()}
-   }
-  }
- }
+private val background = Color(0xFF101012)
+private val surface = Color(0xFF1C1C1F)
+private val white = Color(0xFFF5F5F5)
+private val silver = Color(0xFFBDBDC2)
+private val muted = Color(0xFF85858C)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { App(this) }
+    }
 }
-@Composable private fun Block(content:@Composable ColumnScope.()->Unit){Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.padding(16.dp),content=content)}}
-@Composable private fun Home(c:Context){Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
- Block{Text("YOUR ARENA. YOUR RULES.",color=silver,fontSize=25.sp,fontWeight=FontWeight.Bold);Text("Different Minds. One Vision.",color=red)}
- Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.padding(14.dp)){Text("BATTERY",color=muted);Text(battery(c),color=silver,fontSize=22.sp)}};Card(Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=panel)){Column(Modifier.padding(14.dp)){Text("MEMORY",color=muted);Text(memory(c),color=silver,fontSize=18.sp)}}}
- Block{Text("BLACK HALO GAMING v0.1",color=silver,fontWeight=FontWeight.Bold);Text("A Black Halo Society production.",color=muted);Text("Trinity Engine remains managed by ColorOS. This app does not modify privileged system controls.",color=muted,fontSize=11.sp)}
-}}
-private data class Game(val name:String,val pkg:String)
-@Composable private fun Games(c:Context){
- val apps=remember{val i=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);c.packageManager.queryIntentActivities(i,PackageManager.MATCH_ALL).map{Game(it.loadLabel(c.packageManager).toString(),it.activityInfo.packageName)}.distinctBy{it.pkg}.filter{it.pkg!=c.packageName}.sortedBy{it.name.lowercase()}}
- Column{Text("GAME LIBRARY • "+apps.size+" launchable apps",color=silver);LazyColumn{items(apps){g->Block{Text(g.name,color=silver,fontWeight=FontWeight.Bold);Text(g.pkg,color=muted,fontSize=10.sp);Text("LAUNCH",color=red,modifier=Modifier.clickable{c.packageManager.getLaunchIntentForPackage(g.pkg)?.let(c::startActivity)})}}}}
+
+private enum class Page(val title: String) {
+    HOME("Home"), GAMES("Games"), DEVICE("Device"), PROFILES("Profiles")
 }
-@Composable private fun Device(c:Context){Column{Text("DEVICE PROFILE",color=silver,fontWeight=FontWeight.Bold);Block{Info("Model","CPH2565");Info("Processor","Snapdragon 680");Info("Graphics","Adreno 610");Info("RAM","8 GB specified");Info("Android",android.os.Build.VERSION.RELEASE);Info("Battery",battery(c));Info("Memory",memory(c))};Text("FPS, GPU load and thermal readings are not assumed available.",color=muted,fontSize=11.sp)}}
-@Composable private fun Info(k:String,v:String){Row(Modifier.fillMaxWidth().padding(vertical=6.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(k,color=muted);Text(v,color=silver)}}
-@Composable private fun Profiles(){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){Text("GAMING PROFILES",color=silver,fontWeight=FontWeight.Bold);listOf("Balanced","Battery conscious","Immersive").forEach{Block{Text(it,color=silver,fontWeight=FontWeight.Bold);Text("Preference preset only; no hardware tuning.",color=muted,fontSize=11.sp)}}}}
-private fun battery(c:Context):String{val b=c.getSystemService(Context.BATTERY_SERVICE) as BatteryManager;val n=b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);return if(n in 0..100)n.toString()+"%" else "Unavailable"}
-private fun memory(c:Context):String{val a=c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager;val m=ActivityManager.MemoryInfo();a.getMemoryInfo(m);return String.format("%.1f GB",m.totalMem/(1024.0*1024.0*1024.0))}
+
+private data class Game(val name: String, val pkg: String)
+
+private enum class GamingProfile(
+    val title: String,
+    val description: String,
+    val detail: String
+) {
+    BALANCED(
+        "Balanced",
+        "A general-purpose preference for everyday play.",
+        "Keeps the experience balanced. It does not change CPU or GPU behaviour."
+    ),
+    BATTERY(
+        "Battery-conscious",
+        "A preference for being mindful of battery use.",
+        "Use this as a reminder to consider battery use during longer sessions. It does not apply system power limits."
+    ),
+    IMMERSIVE(
+        "Immersive",
+        "A preference focused on an uninterrupted, immersive session.",
+        "A descriptive preference only. It does not change display, audio, network or performance settings."
+    )
+}
+
+@Composable
+private fun App(context: ComponentActivity) {
+    var page by remember { mutableStateOf(Page.HOME) }
+    var installedApps by remember { mutableStateOf<List<Game>?>(null) }
+    var selectedProfile by remember { mutableStateOf(GamingProfile.BALANCED) }
+
+    // Discover launchable apps away from the UI thread, once per app session.
+    LaunchedEffect(context) {
+        installedApps = withContext(Dispatchers.IO) {
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            context.packageManager
+                .queryIntentActivities(launcher, PackageManager.MATCH_ALL)
+                .map {
+                    Game(
+                        it.loadLabel(context.packageManager).toString(),
+                        it.activityInfo.packageName
+                    )
+                }
+                .distinctBy { it.pkg }
+                .filter { it.pkg != context.packageName }
+                .sortedBy { it.name.lowercase() }
+        }
+    }
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = white,
+            secondary = silver,
+            background = background,
+            surface = surface,
+            onPrimary = background,
+            onBackground = white,
+            onSurface = white,
+            surfaceVariant = Color(0xFF29292D),
+            onSurfaceVariant = silver
+        )
+    ) {
+        Scaffold(
+            containerColor = background,
+            bottomBar = {
+                NavigationBar(containerColor = surface, contentColor = white) {
+                    Page.values().forEach { destination ->
+                        NavigationBarItem(
+                            selected = page == destination,
+                            onClick = { page = destination },
+                            icon = { Text(destination.title.take(1), fontWeight = FontWeight.Bold) },
+                            label = { Text(destination.title, fontSize = 10.sp) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = background,
+                                selectedTextColor = white,
+                                indicatorColor = silver,
+                                unselectedIconColor = muted,
+                                unselectedTextColor = muted
+                            )
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(horizontal = 18.dp, vertical = 16.dp)
+            ) {
+                Text(
+                    "BLACK HALO SOCIETY",
+                    color = silver,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.5.sp
+                )
+                Text(
+                    "GAMING",
+                    color = white,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 2.sp
+                )
+                Spacer(Modifier.height(18.dp))
+
+                when (page) {
+                    Page.HOME -> Home(context)
+                    Page.GAMES -> Games(context, installedApps, Modifier.weight(1f))
+                    Page.DEVICE -> Device(context)
+                    Page.PROFILES -> Profiles(selectedProfile) { selectedProfile = it }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Block(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = surface)
+    ) {
+        Column(Modifier.padding(16.dp), content = content)
+    }
+}
+
+@Composable
+private fun Home(context: Context) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Block {
+            Text(
+                "YOUR ARENA. YOUR RULES.",
+                color = white,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text("Different Minds. One Vision.", color = silver)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Card(
+                Modifier.weight(1f),
+                colors = CardDefaults.cardColors(containerColor = surface)
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("BATTERY", color = muted, fontSize = 11.sp)
+                    Text(battery(context), color = white, fontSize = 22.sp)
+                }
+            }
+            Card(
+                Modifier.weight(1f),
+                colors = CardDefaults.cardColors(containerColor = surface)
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("TOTAL MEMORY", color = muted, fontSize = 11.sp)
+                    Text(memory(context), color = white, fontSize = 18.sp)
+                }
+            }
+        }
+        Block {
+            Text("BLACK HALO GAMING v0.2", color = white, fontWeight = FontWeight.Bold)
+            Text("A Black Halo Society production.", color = silver)
+            Text(
+                "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
+                color = muted,
+                fontSize = 11.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun Games(context: Context, apps: List<Game>?, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        Text("APP LIBRARY", color = white, fontWeight = FontWeight.Bold)
+        Text(
+            "Launchable apps on this device • not all entries are games",
+            color = muted,
+            fontSize = 11.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        when {
+            apps == null -> {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    CircularProgressIndicator(color = silver)
+                }
+            }
+            apps.isEmpty() -> {
+                Text("No launchable apps were found.", color = muted)
+            }
+            else -> {
+                Text("${apps.size} apps", color = muted, fontSize = 11.sp)
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 12.dp)
+                ) {
+                    items(apps, key = { it.pkg }) { app ->
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = surface)
+                        ) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        context.packageManager.getLaunchIntentForPackage(app.pkg)
+                                            ?.let(context::startActivity)
+                                    }
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(app.name, color = white, fontWeight = FontWeight.SemiBold)
+                                    Text(app.pkg, color = muted, fontSize = 10.sp)
+                                }
+                                Text("OPEN", color = silver, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Device(context: Context) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("DEVICE PROFILE", color = white, fontWeight = FontWeight.Bold)
+        Block {
+            Info("Model", "CPH2565")
+            Info("Processor", "Snapdragon 680")
+            Info("Graphics", "Adreno 610")
+            Info("RAM", "8 GB specified")
+            Info("Android", android.os.Build.VERSION.RELEASE)
+            Info("Battery", battery(context))
+            Info("Total memory", memory(context))
+        }
+        Text(
+            "FPS, GPU load and thermal readings are not reported because reliable access is not available here.",
+            color = muted,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun Info(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, color = muted)
+        Text(value, color = white)
+    }
+}
+
+@Composable
+private fun Profiles(selected: GamingProfile, onSelect: (GamingProfile) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("GAMING PREFERENCES", color = white, fontWeight = FontWeight.Bold)
+        Text(
+            "Choose the preference that describes your session. These are in-app presets only.",
+            color = muted,
+            fontSize = 11.sp
+        )
+        GamingProfile.values().forEach { profile ->
+            Card(
+                Modifier.fillMaxWidth().clickable { onSelect(profile) },
+                colors = CardDefaults.cardColors(
+                    containerColor = if (selected == profile) Color(0xFF303034) else surface
+                ),
+                border = if (selected == profile) androidx.compose.foundation.BorderStroke(1.dp, silver) else null
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(profile.title, color = white, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (selected == profile) "SELECTED" else "SELECT",
+                            color = silver,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text(profile.description, color = silver, fontSize = 12.sp)
+                    if (selected == profile) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(profile.detail, color = muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        Text(
+            "Important: selecting a preference does not tune CPU/GPU clocks, change ColorOS Trinity Engine, or apply system power settings.",
+            color = muted,
+            fontSize = 11.sp
+        )
+    }
+}
+
+private fun battery(context: Context): String {
+    val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    return if (level in 0..100) "$level%" else "Unavailable"
+}
+
+private fun memory(context: Context): String {
+    val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    val info = ActivityManager.MemoryInfo()
+    manager.getMemoryInfo(info)
+    return String.format("%.1f GB", info.totalMem / (1024.0 * 1024.0 * 1024.0))
+}
