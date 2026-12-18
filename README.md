@@ -90,3 +90,12 @@ The GitHub Actions artifact is a debug build for testing, not a Play Store-signe
 - Home shows dates and times for newly recorded sessions, plus total, average, and longest duration across the retained history.
 - Existing v1.2 session-duration records are migrated and preserved; their original dates are shown as unavailable because earlier versions did not store timestamps.
 - Session tracking remains user-started and local. It does not detect foreground games or claim game-specific play time.
+
+
+## v1.4.0 — persistent library sorting
+
+- Adds Name A–Z, Name Z–A, and Recently launched sorting options to the app library.
+- Keeps favourites prioritised within the selected sort order.
+- Remembers the selected sort preference locally across app restarts.
+- Sorting is applied to the current search and category filter; it does not change installed apps or launch history.
+- No additional permissions or background services are introduced.

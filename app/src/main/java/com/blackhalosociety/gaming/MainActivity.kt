@@ -60,6 +60,10 @@ private enum class LibraryFilter(val label: String) {
     ALL("All apps"), DOWNLOADED("Downloaded"), SYSTEM("System"), FAVOURITES("Favourites")
 }
 
+private enum class LibrarySort(val label: String) {
+    NAME_ASC("Name A–Z"), NAME_DESC("Name Z–A"), RECENT("Recently launched")
+}
+
 private enum class GamingProfile(
     val title: String,
     val description: String,
@@ -94,6 +98,7 @@ private const val MAX_SESSION_RECORDS = 20
 private const val KEY_SHOW_DEVICE_SNAPSHOT = "show_device_snapshot"
 private const val KEY_COMPACT_DASHBOARD = "compact_dashboard"
 private const val KEY_GAME_PROFILES = "game_profiles"
+private const val KEY_LIBRARY_SORT = "library_sort"
 private const val MAX_RECENTS = 8
 
 @Composable
@@ -102,6 +107,13 @@ private fun App(context: ComponentActivity) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
     var page by remember { mutableStateOf(Page.HOME) }
+    var librarySort by remember {
+        mutableStateOf(
+            runCatching {
+                LibrarySort.valueOf(preferences.getString(KEY_LIBRARY_SORT, LibrarySort.NAME_ASC.name) ?: LibrarySort.NAME_ASC.name)
+            }.getOrDefault(LibrarySort.NAME_ASC)
+        )
+    }
     var installedApps by remember { mutableStateOf<List<Game>?>(null) }
     var appLoadError by remember { mutableStateOf<String?>(null) }
     var appLoadAttempt by remember { mutableIntStateOf(0) }
@@ -156,6 +168,9 @@ private fun App(context: ComponentActivity) {
         )
     }
 
+    LaunchedEffect(librarySort) {
+        preferences.edit().putString(KEY_LIBRARY_SORT, librarySort.name).apply()
+    }
     LaunchedEffect(showDeviceSnapshot) {
         preferences.edit().putBoolean(KEY_SHOW_DEVICE_SNAPSHOT, showDeviceSnapshot).apply()
     }
@@ -330,6 +345,8 @@ private fun App(context: ComponentActivity) {
                         gameProfiles = gameProfiles,
                         onProfileChange = { pkg, profile -> gameProfiles = gameProfiles + (pkg to profile) },
                         recentPackages = recentPackages,
+                        librarySort = librarySort,
+                        onSortChange = { librarySort = it },
                         onToggleFavourite = { pkg ->
                             favourites = if (pkg in favourites) favourites - pkg else favourites + pkg
                         },
@@ -514,7 +531,7 @@ private fun Home(
             }
         }
         Block {
-            Text("BLACK HALO GAMING v1.3", color = white, fontWeight = FontWeight.Bold)
+            Text("BLACK HALO GAMING v1.4", color = white, fontWeight = FontWeight.Bold)
             Text("A Black Halo Society production.", color = silver)
             Text(
                 "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
@@ -534,6 +551,8 @@ private fun Games(
     gameProfiles: Map<String, GamingProfile>,
     onProfileChange: (String, GamingProfile) -> Unit,
     recentPackages: List<String>,
+    librarySort: LibrarySort,
+    onSortChange: (LibrarySort) -> Unit,
     onToggleFavourite: (String) -> Unit,
     onLaunch: (Game) -> Unit,
     onAppInfo: (String) -> Unit,
@@ -541,9 +560,8 @@ private fun Games(
 ) {
     var search by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf(LibraryFilter.ALL) }
-    var recentFirst by remember { mutableStateOf(false) }
 
-    val visibleApps = remember(apps, favourites, recentPackages, search, selectedFilter, recentFirst) {
+    val visibleApps = remember(apps, favourites, recentPackages, search, selectedFilter, librarySort) {
         apps.orEmpty()
             .filter {
                 when (selectedFilter) {
@@ -559,16 +577,17 @@ private fun Games(
                     it.pkg.contains(search.trim(), ignoreCase = true)
             }
             .let { filtered ->
-                if (recentFirst) {
-                    filtered.sortedBy { game ->
-                        recentPackages.indexOf(game.pkg).let { index ->
-                            if (index < 0) Int.MAX_VALUE else index
-                        }
-                    }
-                } else {
-                    filtered.sortedWith(
-                        compareByDescending<Game> { it.pkg in favourites }
-                            .thenBy { it.name.lowercase() }
+                when (librarySort) {
+                    LibrarySort.NAME_ASC -> filtered.sortedWith(
+                        compareByDescending<Game> { it.pkg in favourites }.thenBy { it.name.lowercase() }
+                    )
+                    LibrarySort.NAME_DESC -> filtered.sortedWith(
+                        compareByDescending<Game> { it.pkg in favourites }.thenByDescending { it.name.lowercase() }
+                    )
+                    LibrarySort.RECENT -> filtered.sortedWith(
+                        compareByDescending<Game> { it.pkg in favourites }.thenBy { game ->
+                            recentPackages.indexOf(game.pkg).let { if (it < 0) Int.MAX_VALUE else it }
+                        }.thenBy { it.name.lowercase() }
                     )
                 }
             }
@@ -616,16 +635,18 @@ private fun Games(
                     )
                 )
             }
-            FilterChip(
-                selected = recentFirst,
-                onClick = { recentFirst = !recentFirst },
-                label = { Text("Recently launched") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Color(0xFF303034),
-                    selectedLabelColor = white,
-                    labelColor = silver
+            LibrarySort.values().forEach { sort ->
+                FilterChip(
+                    selected = librarySort == sort,
+                    onClick = { onSortChange(sort) },
+                    label = { Text(sort.label) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF303034),
+                        selectedLabelColor = white,
+                        labelColor = silver
+                    )
                 )
-            )
+            }
         }
         Row(
             Modifier.fillMaxWidth(),
@@ -949,7 +970,7 @@ private fun AppSettings(
         Block {
             Text("ABOUT", color = white, fontWeight = FontWeight.Bold)
             Info("Application", "Black Halo Gaming")
-            Info("Version", "1.3.0")
+            Info("Version", "1.4.0")
             Info("Publisher", "Black Halo Society")
             Text("Different Minds. One Vision.", color = silver, fontSize = 12.sp)
         }
