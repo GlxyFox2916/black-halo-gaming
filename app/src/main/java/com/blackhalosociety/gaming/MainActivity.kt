@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Page(val title: String) {
-    HOME("Home"), GAMES("Games"), DEVICE("Device"), PROFILES("Profiles")
+    HOME("Home"), GAMES("Games"), DEVICE("Device"), PROFILES("Profiles"), TOOLS("Tools")
 }
 
 private data class Game(val name: String, val pkg: String)
@@ -224,6 +224,7 @@ private fun App(context: ComponentActivity) {
                     )
                     Page.DEVICE -> Device(context)
                     Page.PROFILES -> Profiles(selectedProfile) { selectedProfile = it }
+                    Page.TOOLS -> Tools(context)
                 }
             }
         }
