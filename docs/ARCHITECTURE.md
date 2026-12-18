@@ -106,3 +106,8 @@ Each launchable package can store one of the existing `GamingProfile` values in 
 ## Dated session history (v1.3.0)
 
 Completed manual sessions are stored as start-time and duration pairs in the existing private preferences store. The app retains up to 20 recent records and derives total, average, and longest duration from that set. Legacy duration-only entries are migrated with a zero timestamp so they remain visible as earlier sessions without inventing dates. No foreground-app monitoring, additional permission, or background service is added.
+
+
+## Persistent app-library sorting (v1.4.0)
+
+The app library supports alphabetical ascending/descending and recently launched ordering. The selected sort mode is persisted in private SharedPreferences. Favourites remain prioritised, and the selected order is applied after search and category filtering. No package management or additional permission is involved.
