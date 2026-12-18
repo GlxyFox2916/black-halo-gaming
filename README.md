@@ -34,9 +34,9 @@ Black Halo Gaming is an Android gaming companion designed around a dark, cinemat
 - Never commit signing keys, passwords, API tokens, or machine-specific SDK configuration.
 
 ## Development status
-**Current development milestone:** v0.7.0 — app library organisation and filtering.  
-**Latest completed milestone:** v0.6.0 — navigation refinement and screen scrolling.  
-**Latest stable baseline:** v0.5.0 — session timer and Android-reported device diagnostics.
+**Current development milestone:** v0.8.0 — session insights and app-level library tools.  
+**Previous milestone:** v0.7.0 — app library organisation and filtering.  
+**Core baseline:** v0.5.0 — session timer and Android-reported device diagnostics.
 
 See [Architecture](docs/ARCHITECTURE.md) and [Device profile](docs/DEVICE_PROFILE.md).
 
