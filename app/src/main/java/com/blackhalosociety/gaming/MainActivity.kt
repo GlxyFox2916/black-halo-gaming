@@ -8,12 +8,15 @@ import android.os.BatteryManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -42,34 +45,59 @@ private enum class Page(val title: String) {
 private data class Game(val name: String, val pkg: String)
 
 private enum class GamingProfile(
-    val title: String,
     val description: String,
     val detail: String
 ) {
     BALANCED(
-        "Balanced",
         "A general-purpose preference for everyday play.",
         "Keeps the experience balanced. It does not change CPU or GPU behaviour."
     ),
     BATTERY(
-        "Battery-conscious",
         "A preference for being mindful of battery use.",
         "Use this as a reminder to consider battery use during longer sessions. It does not apply system power limits."
     ),
     IMMERSIVE(
-        "Immersive",
         "A preference focused on an uninterrupted, immersive session.",
         "A descriptive preference only. It does not change display, audio, network or performance settings."
     )
 }
 
+private const val PREFS_NAME = "black_halo_gaming"
+private const val KEY_PROFILE = "selected_profile"
+private const val KEY_FAVOURITES = "favourite_packages"
+private const val KEY_RECENTS = "recent_packages"
+private const val MAX_RECENTS = 8
+
 @Composable
 private fun App(context: ComponentActivity) {
+    val preferences = remember(context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
     var page by remember { mutableStateOf(Page.HOME) }
     var installedApps by remember { mutableStateOf<List<Game>?>(null) }
-    var selectedProfile by remember { mutableStateOf(GamingProfile.BALANCED) }
+    var selectedProfile by remember {
+        mutableStateOf(
+            runCatching {
+                GamingProfile.valueOf(
+                    preferences.getString(KEY_PROFILE, GamingProfile.BALANCED.name)
+                        ?: GamingProfile.BALANCED.name
+                )
+            }.getOrDefault(GamingProfile.BALANCED)
+        )
+    }
+    var favourites by remember {
+        mutableStateOf(preferences.getStringSet(KEY_FAVOURITES, emptySet())?.toSet() ?: emptySet())
+    }
+    var recentPackages by remember {
+        mutableStateOf(
+            preferences.getString(KEY_RECENTS, "")
+                .orEmpty()
+                .split("|")
+                .filter { it.isNotBlank() }
+                .take(MAX_RECENTS)
+        )
+    }
 
-    // Discover launchable apps away from the UI thread, once per app session.
     LaunchedEffect(context) {
         installedApps = withContext(Dispatchers.IO) {
             val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -85,6 +113,22 @@ private fun App(context: ComponentActivity) {
                 .filter { it.pkg != context.packageName }
                 .sortedBy { it.name.lowercase() }
         }
+    }
+
+    LaunchedEffect(selectedProfile) {
+        preferences.edit().putString(KEY_PROFILE, selectedProfile.name).apply()
+    }
+    LaunchedEffect(favourites) {
+        preferences.edit().putStringSet(KEY_FAVOURITES, favourites.toSet()).apply()
+    }
+    LaunchedEffect(recentPackages) {
+        preferences.edit().putString(KEY_RECENTS, recentPackages.joinToString("|")).apply()
+    }
+
+    val launchApp: (Game) -> Unit = { game ->
+        recentPackages = (listOf(game.pkg) + recentPackages.filterNot { it == game.pkg })
+            .take(MAX_RECENTS)
+        context.packageManager.getLaunchIntentForPackage(game.pkg)?.let(context::startActivity)
     }
 
     MaterialTheme(
@@ -145,8 +189,22 @@ private fun App(context: ComponentActivity) {
                 Spacer(Modifier.height(18.dp))
 
                 when (page) {
-                    Page.HOME -> Home(context)
-                    Page.GAMES -> Games(context, installedApps, Modifier.weight(1f))
+                    Page.HOME -> Home(
+                        context = context,
+                        apps = installedApps.orEmpty(),
+                        recentPackages = recentPackages,
+                        onOpenLibrary = { page = Page.GAMES },
+                        onLaunch = launchApp
+                    )
+                    Page.GAMES -> Games(
+                        apps = installedApps,
+                        favourites = favourites,
+                        onToggleFavourite = { pkg ->
+                            favourites = if (pkg in favourites) favourites - pkg else favourites + pkg
+                        },
+                        onLaunch = launchApp,
+                        modifier = Modifier.weight(1f)
+                    )
                     Page.DEVICE -> Device(context)
                     Page.PROFILES -> Profiles(selectedProfile) { selectedProfile = it }
                 }
@@ -166,7 +224,14 @@ private fun Block(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Home(context: Context) {
+private fun Home(
+    context: Context,
+    apps: List<Game>,
+    recentPackages: List<String>,
+    onOpenLibrary: () -> Unit,
+    onLaunch: (Game) -> Unit
+) {
+    val appByPackage = remember(apps) { apps.associateBy { it.pkg } }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Block {
             Text(
@@ -198,7 +263,40 @@ private fun Home(context: Context) {
             }
         }
         Block {
-            Text("BLACK HALO GAMING v0.2", color = white, fontWeight = FontWeight.Bold)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("RECENTLY LAUNCHED", color = white, fontWeight = FontWeight.Bold)
+                Text(
+                    "VIEW ALL",
+                    color = silver,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(onClick = onOpenLibrary)
+                )
+            }
+            val recentApps = recentPackages.mapNotNull { appByPackage[it] }
+            if (recentApps.isEmpty()) {
+                Text("Your recently opened apps will appear here.", color = muted, fontSize = 12.sp)
+            } else {
+                recentApps.take(4).forEach { game ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onLaunch(game) }
+                            .padding(vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(game.name, color = white, modifier = Modifier.weight(1f))
+                        Text("OPEN", color = silver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        Block {
+            Text("BLACK HALO GAMING v0.3", color = white, fontWeight = FontWeight.Bold)
             Text("A Black Halo Society production.", color = silver)
             Text(
                 "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
@@ -210,7 +308,30 @@ private fun Home(context: Context) {
 }
 
 @Composable
-private fun Games(context: Context, apps: List<Game>?, modifier: Modifier = Modifier) {
+private fun Games(
+    apps: List<Game>?,
+    favourites: Set<String>,
+    onToggleFavourite: (String) -> Unit,
+    onLaunch: (Game) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var search by remember { mutableStateOf("") }
+    var favouritesOnly by remember { mutableStateOf(false) }
+
+    val visibleApps = remember(apps, favourites, search, favouritesOnly) {
+        apps.orEmpty()
+            .filter { !favouritesOnly || it.pkg in favourites }
+            .filter {
+                search.isBlank() ||
+                    it.name.contains(search.trim(), ignoreCase = true) ||
+                    it.pkg.contains(search.trim(), ignoreCase = true)
+            }
+            .sortedWith(
+                compareByDescending<Game> { it.pkg in favourites }
+                    .thenBy { it.name.lowercase() }
+            )
+    }
+
     Column(modifier.fillMaxWidth()) {
         Text("APP LIBRARY", color = white, fontWeight = FontWeight.Bold)
         Text(
@@ -219,42 +340,99 @@ private fun Games(context: Context, apps: List<Game>?, modifier: Modifier = Modi
             fontSize = 11.sp
         )
         Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Search apps") },
+            placeholder = { Text("App name or package") },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = white,
+                unfocusedTextColor = white,
+                focusedBorderColor = silver,
+                unfocusedBorderColor = muted,
+                focusedLabelColor = silver,
+                unfocusedLabelColor = muted,
+                cursorColor = white
+            )
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = favouritesOnly,
+                onClick = { favouritesOnly = !favouritesOnly },
+                label = { Text("Favourites") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color(0xFF303034),
+                    selectedLabelColor = white,
+                    labelColor = silver
+                )
+            )
+            Text(
+                if (apps == null) "Loading…" else "${visibleApps.size} / ${apps.size} apps",
+                color = muted,
+                fontSize = 11.sp
+            )
+        }
         when {
             apps == null -> {
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = silver)
                 }
             }
-            apps.isEmpty() -> {
-                Text("No launchable apps were found.", color = muted)
+            visibleApps.isEmpty() -> {
+                Box(
+                    Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        if (favouritesOnly && favourites.isEmpty()) {
+                            "No favourites yet. Tap the star beside an app to pin it."
+                        } else {
+                            "No apps match this search."
+                        },
+                        color = muted
+                    )
+                }
             }
             else -> {
-                Text("${apps.size} apps", color = muted, fontSize = 11.sp)
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 12.dp)
                 ) {
-                    items(apps, key = { it.pkg }) { app ->
+                    items(visibleApps, key = { it.pkg }) { app ->
                         Card(
                             Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = surface)
                         ) {
                             Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        context.packageManager.getLaunchIntentForPackage(app.pkg)
-                                            ?.let(context::startActivity)
-                                    }
-                                    .padding(14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(Modifier.weight(1f)) {
+                                Column(
+                                    Modifier
+                                        .weight(1f)
+                                        .clickable { onLaunch(app) }
+                                        .padding(vertical = 4.dp)
+                                ) {
                                     Text(app.name, color = white, fontWeight = FontWeight.SemiBold)
                                     Text(app.pkg, color = muted, fontSize = 10.sp)
                                 }
-                                Text("OPEN", color = silver, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { onToggleFavourite(app.pkg) }) {
+                                    Text(
+                                        if (app.pkg in favourites) "★" else "☆",
+                                        color = silver,
+                                        fontSize = 22.sp
+                                    )
+                                }
+                                TextButton(onClick = { onLaunch(app) }) {
+                                    Text("OPEN", color = silver, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -311,14 +489,14 @@ private fun Profiles(selected: GamingProfile, onSelect: (GamingProfile) -> Unit)
                 colors = CardDefaults.cardColors(
                     containerColor = if (selected == profile) Color(0xFF303034) else surface
                 ),
-                border = if (selected == profile) androidx.compose.foundation.BorderStroke(1.dp, silver) else null
+                border = if (selected == profile) BorderStroke(1.dp, silver) else null
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(profile.title, color = white, fontWeight = FontWeight.Bold)
+                        Text(profile.name.lowercase().replaceFirstChar { it.uppercase() }.replace("Battery", "Battery-conscious"), color = white, fontWeight = FontWeight.Bold)
                         Text(
                             if (selected == profile) "SELECTED" else "SELECT",
                             color = silver,
