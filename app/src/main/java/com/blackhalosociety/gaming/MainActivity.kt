@@ -13,8 +13,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,18 +46,22 @@ private enum class Page(val title: String) {
 private data class Game(val name: String, val pkg: String)
 
 private enum class GamingProfile(
+    val title: String,
     val description: String,
     val detail: String
 ) {
     BALANCED(
+        "Balanced",
         "A general-purpose preference for everyday play.",
         "Keeps the experience balanced. It does not change CPU or GPU behaviour."
     ),
     BATTERY(
+        "Battery-conscious",
         "A preference for being mindful of battery use.",
         "Use this as a reminder to consider battery use during longer sessions. It does not apply system power limits."
     ),
     IMMERSIVE(
+        "Immersive",
         "A preference focused on an uninterrupted, immersive session.",
         "A descriptive preference only. It does not change display, audio, network or performance settings."
     )
@@ -172,20 +177,32 @@ private fun App(context: ComponentActivity) {
                     .padding(padding)
                     .padding(horizontal = 18.dp, vertical = 16.dp)
             ) {
-                Text(
-                    "BLACK HALO SOCIETY",
-                    color = silver,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.5.sp
-                )
-                Text(
-                    "GAMING",
-                    color = white,
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 2.sp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.eclipse_mark),
+                        contentDescription = "Black Halo Society eclipse emblem",
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Column {
+                        Text(
+                            "BLACK HALO SOCIETY",
+                            color = silver,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 2.5.sp
+                        )
+                        Text(
+                            "GAMING",
+                            color = white,
+                            fontSize = 27.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 2.sp
+                        )
+                    }
+                }
                 Spacer(Modifier.height(18.dp))
 
                 when (page) {
@@ -496,7 +513,7 @@ private fun Profiles(selected: GamingProfile, onSelect: (GamingProfile) -> Unit)
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(profile.name.lowercase().replaceFirstChar { it.uppercase() }.replace("Battery", "Battery-conscious"), color = white, fontWeight = FontWeight.Bold)
+                        Text(profile.title, color = white, fontWeight = FontWeight.Bold)
                         Text(
                             if (selected == profile) "SELECTED" else "SELECT",
                             color = silver,
