@@ -438,7 +438,7 @@ private fun Home(
             }
         }
         Block {
-            Text("BLACK HALO GAMING v0.9", color = white, fontWeight = FontWeight.Bold)
+            Text("BLACK HALO GAMING v1.0", color = white, fontWeight = FontWeight.Bold)
             Text("A Black Halo Society production.", color = silver)
             Text(
                 "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
