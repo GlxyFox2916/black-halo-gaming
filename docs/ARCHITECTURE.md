@@ -90,3 +90,9 @@ App-library discovery runs off the main thread. If discovery fails, the library 
 Version 1.0.0 establishes the first supported feature baseline: dashboard and local session tracking, app discovery and organisation, public-API device diagnostics, informational profiles, Android settings shortcuts, and recoverable library/launch errors.
 
 Release validation is performed on the target OPPO A78 4G after the CI build succeeds. The CI artifact is a debug APK intended for direct testing. A separately managed release-signing process is required before any production-store distribution.
+
+
+
+## Dashboard preferences (v1.1.0)
+
+Dashboard display preferences are stored in the existing private SharedPreferences file. Users can hide the Home device snapshot and reduce Home section spacing. The Home library snapshot counts discovered launchable apps; it does not claim that every entry is a game. No additional Android permissions or background services are introduced.
