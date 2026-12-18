@@ -269,6 +269,16 @@ private fun App(context: ComponentActivity) {
                             favourites = if (pkg in favourites) favourites - pkg else favourites + pkg
                         },
                         onLaunch = launchApp,
+                        onAppInfo = { pkg ->
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        android.net.Uri.parse("package:$pkg")
+                                    )
+                                )
+                            }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     Page.DEVICE -> Device(context)
@@ -350,6 +360,26 @@ private fun Home(
                 sessionHistory.forEachIndexed { index, duration ->
                     Text("${index + 1}. ${formatDuration(duration)}", color = silver, fontSize = 12.sp)
                 }
+                Spacer(Modifier.height(10.dp))
+                val recordedTotal = sessionHistory.sum()
+                val recordedAverage = recordedTotal / sessionHistory.size
+                val recordedLongest = sessionHistory.maxOrNull() ?: 0L
+                Text("SESSION INSIGHTS • LAST ${sessionHistory.size}", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("TOTAL", color = muted, fontSize = 9.sp)
+                        Text(formatDuration(recordedTotal), color = white, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("AVERAGE", color = muted, fontSize = 9.sp)
+                        Text(formatDuration(recordedAverage), color = white, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("LONGEST", color = muted, fontSize = 9.sp)
+                        Text(formatDuration(recordedLongest), color = white, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text("Based on the five most recent completed sessions saved on this device.", color = muted, fontSize = 10.sp)
             }
             Spacer(Modifier.height(8.dp))
             Button(
@@ -393,7 +423,7 @@ private fun Home(
             }
         }
         Block {
-            Text("BLACK HALO GAMING v0.7", color = white, fontWeight = FontWeight.Bold)
+            Text("BLACK HALO GAMING v0.8", color = white, fontWeight = FontWeight.Bold)
             Text("A Black Halo Society production.", color = silver)
             Text(
                 "System-level performance controls remain managed by ColorOS. Black Halo Gaming does not modify privileged settings.",
@@ -411,6 +441,7 @@ private fun Games(
     recentPackages: List<String>,
     onToggleFavourite: (String) -> Unit,
     onLaunch: (Game) -> Unit,
+    onAppInfo: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var search by remember { mutableStateOf("") }
@@ -571,6 +602,9 @@ private fun Games(
                                         color = silver,
                                         fontSize = 22.sp
                                     )
+                                }
+                                TextButton(onClick = { onAppInfo(app.pkg) }) {
+                                    Text("INFO", color = muted, fontWeight = FontWeight.Bold)
                                 }
                                 TextButton(onClick = { onLaunch(app) }) {
                                     Text("OPEN", color = silver, fontWeight = FontWeight.Bold)
